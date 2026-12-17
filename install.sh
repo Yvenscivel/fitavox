@@ -1,16 +1,28 @@
 #!/bin/sh
-# Builds Fitavox and installs it for the current user (~/.local).
-# Build dependencies (Ubuntu): sudo apt install rustc cargo libgtk-4-dev \
-#   libadwaita-1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-#   gstreamer1.0-pipewire gstreamer1.0-plugins-good gstreamer1.0-plugins-ugly
+# Installs Fitavox for the current user (~/.local), no sudo.
+#
+# From a release package (the "fitavox" program is next to this script):
+#   only the runtime libraries are needed:
+#   sudo apt install libgtk-4-1 libadwaita-1-0 gstreamer1.0-pipewire \
+#     gstreamer1.0-plugins-good gstreamer1.0-plugins-ugly gstreamer1.0-libav
+#
+# From the source code: builds it first. Build dependencies (Ubuntu):
+#   sudo apt install rustc cargo libgtk-4-dev libadwaita-1-dev \
+#     libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+#     gstreamer1.0-pipewire gstreamer1.0-plugins-good gstreamer1.0-plugins-ugly
 set -e
 cd "$(dirname "$0")"
 PREFIX="$HOME/.local"
 APP_ID=io.github.yvenscivel.Fitavox
 
-cargo build --release
+if [ -x ./fitavox ] && [ ! -f Cargo.toml ]; then
+  BIN=./fitavox            # release package: program already built
+else
+  cargo build --release
+  BIN=target/release/fitavox
+fi
 
-install -Dm755 target/release/fitavox "$PREFIX/bin/fitavox"
+install -Dm755 "$BIN" "$PREFIX/bin/fitavox"
 install -Dm644 data/$APP_ID.desktop "$PREFIX/share/applications/$APP_ID.desktop"
 install -Dm644 data/$APP_ID.metainfo.xml "$PREFIX/share/metainfo/$APP_ID.metainfo.xml"
 mkdir -p "$PREFIX/share/dbus-1/services"

@@ -61,6 +61,22 @@ Record the full screen, an area, one window, or just the audio, with the sound o
 
 Fitavox needs GNOME on Wayland (it records through the desktop's screen-sharing portal). Tested on Ubuntu 26.04 with GNOME 50.
 
+### Quick install (release package)
+
+Download `fitavox-2.0.0-linux-x86_64.tar.gz` from the [latest release](https://github.com/Yvenscivel/fitavox/releases/latest), then:
+
+```sh
+sudo apt install libgtk-4-1 libadwaita-1-0 gstreamer1.0-pipewire gstreamer1.0-plugins-good \
+  gstreamer1.0-plugins-ugly gstreamer1.0-libav
+tar xzf fitavox-2.0.0-linux-x86_64.tar.gz
+cd fitavox-2.0.0-linux-x86_64
+sh install.sh
+```
+
+The package is built on Ubuntu 26.04 (needs GTK 4.20+, libadwaita 1.8+, glibc 2.39+).
+
+### From source
+
 **1. Build dependencies**
 
 ```sh
@@ -167,7 +183,7 @@ carretéis girando, teclas com LED e um laranja-sinal.
 - **Biblioteca** com miniatura, duração e tamanho; tocar, mostrar na pasta, renomear e mandar para a lixeira.
 - **Inglês, português e espanhol,** seguindo o idioma do sistema (inglês se for outro), ou escolhido nos Ajustes.
 
-**Instalar:** instale as dependências da seção [Install](#install) e rode:
+**Instalar:** baixe o pacote da [última release](https://github.com/Yvenscivel/fitavox/releases/latest) e siga a seção [Install](#install) (não precisa de Rust), ou compile do código:
 
 ```sh
 git clone https://github.com/Yvenscivel/fitavox.git
