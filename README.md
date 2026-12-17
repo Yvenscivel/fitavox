@@ -10,13 +10,15 @@
 
 ## O que ele faz
 
-- **Quatro modos:** tela inteira, uma área que você desenha, uma janela, ou **só áudio**, sem vídeo.
+- **Quatro modos:** tela inteira, uma área que você desenha em cima de uma foto da sua tela, uma
+  janela, ou **só áudio**, sem vídeo.
 - **Fontes de som:** som do computador, microfone, ou os dois juntos. No modo só áudio, grava em
   MP3, Ogg Opus ou WAV.
 - **Controle flutuante:** uma pílula pequena com o tempo, o nível do som, pausar, parar e
   esconder. Ela fica fora do vídeo: aparece sozinha quando não pode ser gravada (só áudio ou
-  gravando uma janela). Gravando a tela, ela fica escondida e aparece quando você pede (atalho ou
-  ícone do dock); arraste para outro monitor e ela fica lá.
+  gravando uma janela). Gravando a tela, ela começa escondida; o atalho ou o ícone do dock mostra e
+  esconde, e ela fica do jeito que você deixar (visível, ela aparece no vídeo; num segundo
+  monitor, não).
 - **Minhas gravações:** lista de vídeos e áudios com miniatura, duração e tamanho; tocar, mostrar
   na pasta, renomear e mandar para a lixeira.
 - **Qualidade da imagem:** Full HD (1080p), HD (720p) ou SD (480p). Telas menores que a opção
@@ -70,6 +72,7 @@ Sem abrir a janela:
 cargo build
 ./target/debug/ya-screen-recorder --selftest-audio /tmp/a.mp3 4 both --pause
 ./target/debug/ya-screen-recorder --selftest-video /tmp/v.mp4 3 --area --height 720
+./target/debug/ya-screen-recorder --selftest-grab /tmp/frame.png
 ./target/debug/ya-screen-recorder --analyze /tmp/a.mp3
 ```
 

@@ -33,6 +33,7 @@ pub async fn select_area(
     app: &adw::Application,
     monitor: Option<gdk::Monitor>,
     initial: Option<AreaFraction>,
+    background: Option<gdk::Texture>,
 ) -> Option<AreaFraction> {
     let (tx, rx) = async_channel::bounded::<Option<AreaFraction>>(1);
 
@@ -67,7 +68,7 @@ pub async fn select_area(
             let _ = cr.fill();
 
             if let Some(r) = st.rect {
-                cr.set_source_rgba(0.66, 0.58, 1.0, 1.0);
+                cr.set_source_rgba(1.0, 0.353, 0.122, 1.0);
                 cr.set_line_width(2.0);
                 cr.rectangle(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0);
                 let _ = cr.stroke();
@@ -85,16 +86,16 @@ pub async fn select_area(
                     (r.w * scale).round() as i64,
                     (r.h * scale).round() as i64
                 );
-                cr.select_font_face("Sans", gtk::cairo::FontSlant::Normal, gtk::cairo::FontWeight::Bold);
+                cr.select_font_face("Ubuntu Sans Mono", gtk::cairo::FontSlant::Normal, gtk::cairo::FontWeight::Bold);
                 cr.set_font_size(13.0);
                 if let Ok(ext) = cr.text_extents(&text) {
                     let tw = ext.width() + 16.0;
                     let tx = r.x;
                     let ty = if r.y > 34.0 { r.y - 30.0 } else { r.y + r.h + 6.0 };
-                    cr.set_source_rgba(0.49, 0.36, 1.0, 0.95);
+                    cr.set_source_rgba(1.0, 0.353, 0.122, 1.0);
                     cr.rectangle(tx, ty, tw, 24.0);
                     let _ = cr.fill();
-                    cr.set_source_rgba(1.0, 1.0, 1.0, 1.0);
+                    cr.set_source_rgba(0.08, 0.08, 0.08, 1.0);
                     cr.move_to(tx + 8.0, ty + 16.5);
                     let _ = cr.show_text(&text);
                 }
@@ -169,8 +170,19 @@ pub async fn select_area(
     bar.append(&full);
     bar.append(&confirm);
 
+    // The frozen screen under the selection, so you see what you pick.
+    let backdrop = gtk::Picture::new();
+    backdrop.set_content_fit(gtk::ContentFit::Fill);
+    backdrop.set_can_shrink(true);
+    backdrop.set_hexpand(true);
+    backdrop.set_vexpand(true);
+    backdrop.add_css_class("area-backdrop");
+    if let Some(t) = &background {
+        backdrop.set_paintable(Some(t));
+    }
     let overlay = gtk::Overlay::new();
-    overlay.set_child(Some(&canvas));
+    overlay.set_child(Some(&backdrop));
+    overlay.add_overlay(&canvas);
     overlay.add_overlay(&bar);
     window.set_child(Some(&overlay));
 

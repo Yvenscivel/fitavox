@@ -2,6 +2,7 @@
 //!
 //!   ya-screen-recorder --selftest-audio OUT SECONDS system|mic|both [--pause]
 //!   ya-screen-recorder --selftest-video OUT SECONDS [--area] [--height H]
+//!   ya-screen-recorder --selftest-grab OUT.png
 //!   ya-screen-recorder --analyze FILE
 //!
 //! The format comes from the extension of OUT.
@@ -25,13 +26,14 @@ use crate::{
 
 pub fn run(args: &[String]) -> Option<i32> {
     let cmd = args.get(1)?.as_str();
-    if !matches!(cmd, "--selftest-audio" | "--selftest-video" | "--analyze") {
+    if !matches!(cmd, "--selftest-audio" | "--selftest-video" | "--selftest-grab" | "--analyze") {
         return None;
     }
     gst::init().expect("GStreamer init");
     let result = match cmd {
         "--selftest-audio" => record(args, false),
         "--selftest-video" => record(args, true),
+        "--selftest-grab" => grab(args),
         _ => args
             .get(2)
             .ok_or_else(|| anyhow!("faltou o arquivo"))
@@ -51,6 +53,12 @@ fn record(args: &[String], video: bool) -> Result<()> {
     let seconds: u64 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(4);
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
     let pause = args.iter().any(|a| a == "--pause");
+    // --node N: a real PipeWire screen stream instead of the test picture.
+    let node: Option<u32> = args
+        .iter()
+        .position(|a| a == "--node")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|n| n.parse().ok());
 
     let (system, mic) = if video {
         (true, true)
@@ -81,7 +89,10 @@ fn record(args: &[String], video: bool) -> Result<()> {
         .then_some(AreaFraction { x: 0.25, y: 0.1, w: 0.5, h: 0.333 });
 
     let rec = Recorder::new(RecordSpec {
-        video: video.then_some(VideoSource::Test { crop }),
+        video: video.then(|| match node {
+            Some(node_id) => VideoSource::PipeWire { fd: None, node_id, crop },
+            None => VideoSource::Test { crop },
+        }),
         system_audio: system,
         microphone: mic,
         framerate: 30,
@@ -232,5 +243,27 @@ fn analyze(file: &str) -> Result<()> {
         println!("vídeo: {w}x{h}");
     }
     println!("pico do áudio no arquivo: {:.3}", *peak.lock().unwrap());
+    Ok(())
+}
+
+/// Grabs one test frame the same way the area selector grabs the screen.
+fn grab(args: &[String]) -> Result<()> {
+    let out = args.get(2).ok_or_else(|| anyhow!("faltou OUT.png"))?;
+    let node: Option<u32> = args
+        .iter()
+        .position(|a| a == "--node")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|n| n.parse().ok());
+    let source = match node {
+        Some(node_id) => crate::recorder::FrameSource::PipeWire { fd: None, node_id },
+        None => crate::recorder::FrameSource::Test,
+    };
+    let frame = crate::recorder::grab_frame(source)?;
+    let lit = frame.data.chunks_exact(4).filter(|p| p[0] as u32 + p[1] as u32 + p[2] as u32 > 60).count();
+    println!("pixels não pretos: {:.1}%", 100.0 * lit as f64 / (frame.data.len() / 4) as f64);
+    println!("quadro: {}x{} stride {} bytes {}", frame.width, frame.height, frame.stride, frame.data.len());
+    use gtk::prelude::TextureExt;
+    frame.into_texture().save_to_png(out)?;
+    println!("salvo: {out}");
     Ok(())
 }

@@ -427,7 +427,7 @@ window.control-bar.background {
 
 window.area-selector,
 window.area-selector.background {
-  background: transparent;
+  background-color: #000000;
 }
 
 .area-toolbar {

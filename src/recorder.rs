@@ -23,7 +23,8 @@ use crate::config::{AreaFraction, AudioFormat, VideoFormat};
 pub enum VideoSource {
     /// A screencast stream handed over by the desktop portal.
     PipeWire {
-        fd: OwnedFd,
+        /// Portal connection; `None` uses the default PipeWire daemon.
+        fd: Option<OwnedFd>,
         node_id: u32,
         /// Part of the stream to keep (area mode). `None` keeps everything.
         crop: Option<AreaFraction>,
@@ -406,15 +407,18 @@ fn build_video(
     framerate: u32,
     max_height: i32,
 ) -> Result<(gst::Element, Option<OwnedFd>)> {
+    let is_test = matches!(source, VideoSource::Test { .. });
     let (src, crop, fd) = match source {
         VideoSource::PipeWire { fd, node_id, crop } => {
             let src = make("pipewiresrc")?;
-            src.set_property("fd", fd.as_raw_fd());
+            if let Some(fd) = &fd {
+                src.set_property("fd", fd.as_raw_fd());
+            }
             src.set_property("path", node_id.to_string());
             src.set_property("do-timestamp", true);
             // GNOME only sends frames when something changes on screen.
             src.set_property("keepalive-time", 1000i32);
-            (src, crop, Some(fd))
+            (src, crop, fd)
         }
         VideoSource::Test { crop } => {
             let src = make("videotestsrc")?;
@@ -425,7 +429,7 @@ fn build_video(
     };
 
     // The test picture imitates a large (2560x1600) screen.
-    let sysmem = caps_filter(if fd.is_none() {
+    let sysmem = caps_filter(if is_test {
         "video/x-raw,width=2560,height=1600"
     } else {
         "video/x-raw"
@@ -575,4 +579,95 @@ pub fn new_file_path(folder: &std::path::Path, extension: &str, audio: bool) -> 
         n += 1;
     }
     path
+}
+
+/// Where a single still frame comes from.
+pub enum FrameSource {
+    PipeWire { fd: Option<OwnedFd>, node_id: u32 },
+    Test,
+}
+
+/// A still RGBA frame.
+pub struct Frame {
+    pub width: i32,
+    pub height: i32,
+    pub stride: usize,
+    pub data: Vec<u8>,
+}
+
+impl Frame {
+    pub fn into_texture(self) -> gtk::gdk::Texture {
+        let bytes = glib::Bytes::from_owned(self.data);
+        gtk::gdk::MemoryTexture::new(
+            self.width,
+            self.height,
+            gtk::gdk::MemoryFormat::R8g8b8a8,
+            &bytes,
+            self.stride,
+        )
+        .upcast()
+    }
+}
+
+/// Takes one frame of the screen (blocking, up to a few seconds), used as
+/// the background of the area selector.
+pub fn grab_frame(source: FrameSource) -> Result<Frame> {
+    let pipeline = gst::Pipeline::new();
+    let (src, _fd) = match source {
+        FrameSource::PipeWire { fd, node_id } => {
+            let src = make("pipewiresrc")?;
+            if let Some(fd) = &fd {
+                src.set_property("fd", fd.as_raw_fd());
+            }
+            src.set_property("path", node_id.to_string());
+            src.set_property("num-buffers", 1i32);
+            (src, Some(fd))
+        }
+        FrameSource::Test => {
+            let src = make("videotestsrc")?;
+            src.set_property("num-buffers", 1i32);
+            src.set_property_from_str("pattern", "smpte");
+            (src, None)
+        }
+    };
+    let sysmem = caps_filter("video/x-raw")?;
+    let convert = make("videoconvert")?;
+    let rgba = caps_filter("video/x-raw,format=RGBA")?;
+    let sink = make("fakesink")?;
+    sink.set_property("enable-last-sample", true);
+    sink.set_property("sync", false);
+    let chain = [&src, &sysmem, &convert, &rgba, &sink];
+    pipeline.add_many(chain)?;
+    gst::Element::link_many(chain)?;
+
+    pipeline
+        .set_state(gst::State::Playing)
+        .map_err(|_| anyhow!("não foi possível ler a tela"))?;
+    let bus = pipeline.bus().context("sem bus")?;
+    let mut failure = None;
+    for msg in bus.iter_timed(gst::ClockTime::from_seconds(5)) {
+        match msg.view() {
+            gst::MessageView::Eos(_) => break,
+            gst::MessageView::Error(e) => {
+                failure = Some(e.error().to_string());
+                break;
+            }
+            _ => {}
+        }
+    }
+    let sample = sink.property::<Option<gst::Sample>>("last-sample");
+    let _ = pipeline.set_state(gst::State::Null);
+    if let Some(f) = failure {
+        bail!("leitura da tela falhou: {f}");
+    }
+
+    let sample = sample.context("nenhum quadro da tela chegou")?;
+    let s = sample.caps().and_then(|c| c.structure(0).map(|s| s.to_owned())).context("sem formato")?;
+    let width = s.get::<i32>("width")?;
+    let height = s.get::<i32>("height")?;
+    let buffer = sample.buffer().context("quadro vazio")?;
+    let map = buffer.map_readable()?;
+    let data = map.as_slice().to_vec();
+    let stride = data.len() / height.max(1) as usize;
+    Ok(Frame { width, height, stride, data })
 }

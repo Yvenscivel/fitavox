@@ -40,8 +40,6 @@ enum Phase {
 struct Active {
     recorder: Recorder,
     portal: Option<PortalSession>,
-    mode: Mode,
-    monitor: Option<gdk::Monitor>,
 }
 
 struct RowWidgets {
@@ -85,7 +83,6 @@ pub struct Inner {
     refresh_queued: Cell<bool>,
     ticker: RefCell<Option<glib::SourceId>>,
     hold: RefCell<Option<gio::ApplicationHoldGuard>>,
-    controls_hide: RefCell<Option<glib::SourceId>>,
 }
 
 #[derive(Clone)]
@@ -99,6 +96,23 @@ impl std::ops::Deref for Studio {
 }
 
 // ---------------------------------------------------------------- building
+
+/// One frame of the shared screen, as a texture (in a worker thread).
+async fn grab_screen(stream: &portal::ScreenStream) -> Option<gdk::Texture> {
+    let fd = stream.fd.try_clone().ok()?;
+    let node_id = stream.node_id;
+    let (tx, rx) = async_channel::bounded(1);
+    std::thread::spawn(move || {
+        let _ = tx.send_blocking(recorder::grab_frame(recorder::FrameSource::PipeWire { fd: Some(fd), node_id }));
+    });
+    match rx.recv().await.ok()? {
+        Ok(frame) => Some(frame.into_texture()),
+        Err(e) => {
+            eprintln!("Could not grab the screen: {e:#}");
+            None
+        }
+    }
+}
 
 fn label(text: &str, classes: &[&str]) -> gtk::Label {
     let l = gtk::Label::new(Some(text));
@@ -443,7 +457,6 @@ impl Studio {
             refresh_queued: Cell::new(false),
             ticker: RefCell::new(None),
             hold: RefCell::new(None),
-            controls_hide: RefCell::new(None),
         }));
 
         studio.load_settings_into_ui();
@@ -513,7 +526,7 @@ impl Studio {
                 } else {
                     // Keep recording; the floating control stays reachable.
                     w.set_visible(false);
-                    s.show_controls(false);
+                    s.show_controls();
                     glib::Propagation::Stop
                 }
             });
@@ -558,7 +571,7 @@ impl Studio {
                 } else if s.controls.window.is_visible() {
                     s.controls.window.set_visible(false);
                 } else {
-                    s.show_controls(true);
+                    s.show_controls();
                 }
             }),
         );
@@ -732,7 +745,9 @@ impl Studio {
                 monitor = portal::monitor_for(s.position);
             }
             if st.mode == Mode::Area {
-                match area::select_area(&self.app, monitor.clone(), st.last_area).await {
+                // A still picture of the screen to draw the area on.
+                let background = grab_screen(&s).await;
+                match area::select_area(&self.app, monitor.clone(), st.last_area, background).await {
                     Some(a) => {
                         crop = Some(a);
                         self.settings.borrow_mut().last_area = Some(a);
@@ -774,7 +789,7 @@ impl Studio {
 
         let (video, portal) = match stream {
             Some(s) => (
-                Some(VideoSource::PipeWire { fd: s.fd, node_id: s.node_id, crop }),
+                Some(VideoSource::PipeWire { fd: Some(s.fd), node_id: s.node_id, crop }),
                 Some(s.portal),
             ),
             None => (None, None),
@@ -812,7 +827,7 @@ impl Studio {
             p.connect_closed(move || s.stop());
         }
 
-        self.active.replace(Some(Active { recorder, portal, mode: st.mode, monitor }));
+        self.active.replace(Some(Active { recorder, portal }));
         self.hold.replace(Some(self.app.hold()));
         self.info.set_label(&match st.mode {
             Mode::AudioOnly => {
@@ -838,7 +853,7 @@ impl Studio {
         // Floating control: shown when it can't end up in the video. On a
         // recorded screen it only appears on request (shortcut or dock).
         if matches!(st.mode, Mode::AudioOnly | Mode::Window) {
-            self.show_controls(false);
+            self.show_controls();
         }
         Ok(())
     }
@@ -970,44 +985,10 @@ impl Studio {
         }
     }
 
-    /// Shows the floating control. With `peek`, on a screen that is being
-    /// recorded it hides itself again after a few seconds.
-    fn show_controls(&self, peek: bool) {
-        if let Some(id) = self.controls_hide.take() {
-            id.remove();
-        }
+    /// Shows the floating control. It stays until hidden with the eye
+    /// button or the shortcut.
+    fn show_controls(&self) {
         self.controls.window.present();
-        if !peek {
-            return;
-        }
-        let s = self.clone();
-        let id = glib::timeout_add_local_once(Duration::from_millis(4000), move || {
-            s.controls_hide.replace(None);
-            if s.controls_on_recorded_screen() {
-                s.controls.window.set_visible(false);
-            }
-        });
-        self.controls_hide.replace(Some(id));
-    }
-
-    /// True if the floating control sits where the video can see it.
-    fn controls_on_recorded_screen(&self) -> bool {
-        let active = self.active.borrow();
-        let Some(a) = active.as_ref() else { return false };
-        match a.mode {
-            Mode::AudioOnly | Mode::Window => false,
-            Mode::Area => true,
-            Mode::Screen => {
-                let surface = self.controls.window.surface();
-                let shown_on = surface.and_then(|surf| {
-                    gdk::Display::default().and_then(|d| d.monitor_at_surface(&surf))
-                });
-                match (shown_on, &a.monitor) {
-                    (Some(on), Some(rec)) => on.geometry() == rec.geometry(),
-                    _ => true,
-                }
-            }
-        }
     }
 
     // ---------------------------------------------------------- library
@@ -1293,7 +1274,7 @@ impl Studio {
     /// Activation from the dock or a second launch.
     pub fn activate(&self) {
         if self.phase.get() == Phase::Recording {
-            self.show_controls(true);
+            self.show_controls();
         } else {
             self.window.present();
         }
