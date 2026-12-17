@@ -186,7 +186,12 @@ pub fn format_date(t: SystemTime) -> String {
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
     glib::DateTime::from_unix_local(secs)
-        .and_then(|d| d.format("%d/%m/%Y · %H:%M"))
+        .and_then(|d| {
+            d.format(match crate::i18n::lang() {
+                crate::i18n::Lang::En => "%Y-%m-%d · %H:%M",
+                _ => "%d/%m/%Y · %H:%M",
+            })
+        })
         .map(|s| s.to_string())
         .unwrap_or_default()
 }

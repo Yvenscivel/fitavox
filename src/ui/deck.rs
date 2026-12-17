@@ -96,6 +96,12 @@ impl Reels {
         }
     }
 
+    /// Sets the reel angle by hand (used to render animation frames).
+    pub fn set_angle(&self, angle: f64) {
+        self.angle.set(angle);
+        self.area.queue_draw();
+    }
+
     pub fn set_running(&self, running: bool) {
         if self.running.replace(running) == running {
             return;

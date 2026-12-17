@@ -1,6 +1,7 @@
 //! The small floating control pill shown while recording: time, level,
 //! pause/resume, stop and hide.
 
+use crate::i18n::tr;
 use std::time::Duration;
 
 use gtk::prelude::*;
@@ -21,7 +22,7 @@ impl ControlBar {
     pub fn new(app: &adw::Application) -> Self {
         let window = gtk::Window::builder()
             .application(app)
-            .title("Fitavox — gravando")
+            .title(tr("Fitavox — gravando"))
             .decorated(false)
             .resizable(false)
             .hide_on_close(true)
@@ -40,10 +41,10 @@ impl ControlBar {
         let viz = Visualizer::new(14, 74, 26);
         viz.area.set_valign(gtk::Align::Center);
 
-        let pause = icon_button("media-playback-pause-symbolic", "Pausar", "app.toggle-pause");
-        let stop = icon_button("media-playback-stop-symbolic", "Parar e salvar", "app.stop");
+        let pause = icon_button("media-playback-pause-symbolic", tr("Pausar"), "app.toggle-pause");
+        let stop = icon_button("media-playback-stop-symbolic", tr("Parar e salvar"), "app.stop");
         stop.add_css_class("destructive-action");
-        let hide = icon_button("view-conceal-symbolic", "Esconder", "app.hide-controls");
+        let hide = icon_button("view-conceal-symbolic", tr("Esconder"), "app.hide-controls");
         hide.add_css_class("flat");
 
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
@@ -67,12 +68,12 @@ impl ControlBar {
         if paused {
             self.dot.add_css_class("paused");
             self.pause.set_icon_name("media-playback-start-symbolic");
-            self.pause.set_tooltip_text(Some("Continuar"));
+            self.pause.set_tooltip_text(Some(tr("Continuar")));
             self.viz.push(0.0);
         } else {
             self.dot.remove_css_class("paused");
             self.pause.set_icon_name("media-playback-pause-symbolic");
-            self.pause.set_tooltip_text(Some("Pausar"));
+            self.pause.set_tooltip_text(Some(tr("Pausar")));
             self.viz.push(level);
         }
     }

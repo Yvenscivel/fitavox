@@ -1,6 +1,7 @@
 //! GStreamer recording engine: builds the pipeline for a recording, and
 //! handles start, pause, resume and a clean stop (EOS, so the file is valid).
 
+use crate::i18n::tr;
 use std::{
     cell::{Cell, RefCell},
     os::fd::{AsRawFd, OwnedFd},
@@ -87,10 +88,10 @@ pub struct Recorder(Rc<Inner>);
 impl Recorder {
     pub fn new(spec: RecordSpec) -> Result<Self> {
         if spec.video.is_none() && !spec.system_audio && !spec.microphone {
-            bail!("Nada para gravar: ligue o som do computador ou o microfone.");
+            bail!(tr("Nada para gravar: ligue o som do computador ou o microfone."));
         }
         if let Some(dir) = spec.path.parent() {
-            std::fs::create_dir_all(dir).context("Não foi possível criar a pasta de destino")?;
+            std::fs::create_dir_all(dir).context(tr("Não foi possível criar a pasta de destino"))?;
         }
 
         let pipeline = gst::Pipeline::with_name("fitavox");
@@ -209,7 +210,7 @@ impl Recorder {
         self.0
             .pipeline
             .set_state(gst::State::Playing)
-            .map_err(|_| anyhow!("Não foi possível iniciar a gravação"))?;
+            .map_err(|_| anyhow!(tr("Não foi possível iniciar a gravação")))?;
         self.0.started.set(Some(Instant::now()));
         self.0.state.set(RecState::Recording);
         Ok(())
@@ -316,7 +317,7 @@ impl Recorder {
 fn make(factory: &str) -> Result<gst::Element> {
     gst::ElementFactory::make(factory)
         .build()
-        .with_context(|| format!("Plugin do GStreamer ausente: {factory}"))
+        .with_context(|| format!("{}: {factory}", tr("Plugin do GStreamer ausente")))
 }
 
 fn bin(description: &str) -> Result<gst::Element> {

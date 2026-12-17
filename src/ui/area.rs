@@ -1,5 +1,6 @@
 //! Full-screen, see-through overlay to drag the part of the screen to record.
 
+use crate::i18n::tr;
 use std::{cell::RefCell, rc::Rc};
 
 use gtk::{gdk, glib, prelude::*};
@@ -39,7 +40,7 @@ pub async fn select_area(
 
     let window = gtk::Window::builder()
         .application(app)
-        .title("Escolher área")
+        .title(tr("Escolher área"))
         .decorated(false)
         .build();
     window.add_css_class("area-selector");
@@ -152,11 +153,11 @@ pub async fn select_area(
     canvas.add_controller(drag);
 
     // toolbar
-    let hint = gtk::Label::new(Some("Arraste para escolher a área  ·  Enter grava  ·  Esc cancela"));
-    let cancel = gtk::Button::with_label("Cancelar");
+    let hint = gtk::Label::new(Some(tr("Arraste para escolher a área  ·  Enter grava  ·  Esc cancela")));
+    let cancel = gtk::Button::with_label(tr("Cancelar"));
     cancel.add_css_class("flat");
-    let full = gtk::Button::with_label("Tela inteira");
-    let confirm = gtk::Button::with_label("Gravar esta área");
+    let full = gtk::Button::with_label(tr("Tela inteira"));
+    let confirm = gtk::Button::with_label(tr("Gravar esta área"));
     confirm.add_css_class("suggested-action");
     for b in [&cancel, &full, &confirm] {
         b.add_css_class("pill");

@@ -2,6 +2,7 @@
 //! with a black display, spinning reels, physical keys and one signal
 //! orange.
 
+use crate::i18n::tr;
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
@@ -125,10 +126,10 @@ fn label(text: &str, classes: &[&str]) -> gtk::Label {
 
 fn mode_name(mode: Mode) -> &'static str {
     match mode {
-        Mode::Screen => "Tela inteira",
-        Mode::Area => "Área da tela",
-        Mode::Window => "Uma janela",
-        Mode::AudioOnly => "Só áudio",
+        Mode::Screen => tr("Tela inteira"),
+        Mode::Area => tr("Área da tela"),
+        Mode::Window => tr("Uma janela"),
+        Mode::AudioOnly => tr("Só áudio"),
     }
 }
 
@@ -225,13 +226,13 @@ impl Studio {
         header.pack_start(&brand);
         header.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
         let menu = gio::Menu::new();
-        menu.append(Some("Ajustes"), Some("app.preferences"));
-        menu.append(Some("Abrir pasta das gravações"), Some("app.open-folder"));
-        menu.append(Some("Sobre o Fitavox"), Some("app.about"));
+        menu.append(Some(tr("Ajustes")), Some("app.preferences"));
+        menu.append(Some(tr("Abrir pasta das gravações")), Some("app.open-folder"));
+        menu.append(Some(tr("Sobre o Fitavox")), Some("app.about"));
         let menu_button = gtk::MenuButton::builder()
             .icon_name("open-menu-symbolic")
             .menu_model(&menu)
-            .tooltip_text("Menu")
+            .tooltip_text(tr("Menu"))
             .primary(true)
             .build();
         header.pack_end(&menu_button);
@@ -243,7 +244,7 @@ impl Studio {
         let status_led = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         status_led.add_css_class("status-led");
         status_led.set_valign(gtk::Align::Center);
-        let status = label("PRONTO", &["status"]);
+        let status = label(tr("PRONTO"), &["status"]);
         let status_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         status_row.append(&status_led);
         status_row.append(&status);
@@ -265,12 +266,12 @@ impl Studio {
         let rec_button = gtk::Button::new();
         rec_button.add_css_class("rec-key");
         rec_button.set_child(Some(&rec_label));
-        rec_button.set_tooltip_text(Some("Começar a gravar"));
+        rec_button.set_tooltip_text(Some(tr("Começar a gravar")));
         rec_button.set_valign(gtk::Align::Center);
         let pause_button = gtk::Button::from_icon_name("media-playback-pause-symbolic");
         pause_button.add_css_class("key");
         pause_button.add_css_class("pause-key");
-        pause_button.set_tooltip_text(Some("Pausar"));
+        pause_button.set_tooltip_text(Some(tr("Pausar")));
         pause_button.set_action_name(Some("app.toggle-pause"));
         pause_button.set_valign(gtk::Align::Center);
         let pause_reveal = gtk::Revealer::builder()
@@ -298,10 +299,10 @@ impl Studio {
 
         // ---- keys
         let modes: Vec<(Mode, gtk::ToggleButton)> = vec![
-            (Mode::Screen, mode_key("01", "video-single-display-symbolic", "TELA")),
-            (Mode::Area, mode_key("02", "fitavox-area-symbolic", "ÁREA")),
-            (Mode::Window, mode_key("03", "focus-windows-symbolic", "JANELA")),
-            (Mode::AudioOnly, mode_key("04", "audio-x-generic-symbolic", "SÓ ÁUDIO")),
+            (Mode::Screen, mode_key("01", "video-single-display-symbolic", tr("TELA"))),
+            (Mode::Area, mode_key("02", "fitavox-area-symbolic", tr("ÁREA"))),
+            (Mode::Window, mode_key("03", "focus-windows-symbolic", tr("JANELA"))),
+            (Mode::AudioOnly, mode_key("04", "audio-x-generic-symbolic", tr("SÓ ÁUDIO"))),
         ];
         let mode_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         mode_row.set_homogeneous(true);
@@ -311,8 +312,8 @@ impl Studio {
             }
             mode_row.append(b);
         }
-        let sys_key = led_key("audio-speakers-symbolic", "SOM DO PC");
-        let mic_key = led_key("audio-input-microphone-symbolic", "MICROFONE");
+        let sys_key = led_key("audio-speakers-symbolic", tr("SOM DO PC"));
+        let mic_key = led_key("audio-input-microphone-symbolic", tr("MICROFONE"));
         let cursor_key = led_key("input-mouse-symbolic", "CURSOR");
         let input_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         input_row.set_homogeneous(true);
@@ -329,16 +330,16 @@ impl Studio {
             img.set_pixel_size(18);
             img.set_halign(gtk::Align::Start);
             v.append(&img);
-            let l = label("AJUSTES", &["key-label"]);
+            let l = label(tr("AJUSTES"), &["key-label"]);
             l.set_vexpand(true);
             l.set_valign(gtk::Align::End);
             v.append(&l);
             settings_key.set_child(Some(&v));
         }
 
-        let mode_section = section("MODO", &mode_row);
+        let mode_section = section(tr("MODO"), &mode_row);
         mode_section.set_hexpand(true);
-        let input_section = section("ENTRADAS", &input_row);
+        let input_section = section(tr("ENTRADAS"), &input_row);
         input_section.set_hexpand(true);
         let set_section = section("", &settings_key);
         let keys = gtk::Box::new(gtk::Orientation::Horizontal, 22);
@@ -349,25 +350,25 @@ impl Studio {
         keys.append(&set_section);
 
         // ---- library
-        let tab_videos = gtk::ToggleButton::with_label("VÍDEO");
-        let tab_audios = gtk::ToggleButton::with_label("ÁUDIO");
+        let tab_videos = gtk::ToggleButton::with_label(tr("VÍDEO"));
+        let tab_audios = gtk::ToggleButton::with_label(tr("ÁUDIO"));
         for t in [&tab_videos, &tab_audios] {
             t.add_css_class("key");
             t.add_css_class("tab-key");
         }
         tab_audios.set_group(Some(&tab_videos));
         tab_videos.set_active(true);
-        let lib_title = label("GRAVAÇÕES", &["section-title"]);
+        let lib_title = label(tr("GRAVAÇÕES"), &["section-title"]);
         lib_title.set_valign(gtk::Align::Center);
         let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         spacer.set_hexpand(true);
         let folder_btn = gtk::Button::from_icon_name("folder-open-symbolic");
         folder_btn.add_css_class("icon-key");
-        folder_btn.set_tooltip_text(Some("Abrir pasta"));
+        folder_btn.set_tooltip_text(Some(tr("Abrir pasta")));
         folder_btn.set_action_name(Some("app.open-folder"));
         let refresh_btn = gtk::Button::from_icon_name("view-refresh-symbolic");
         refresh_btn.add_css_class("icon-key");
-        refresh_btn.set_tooltip_text(Some("Atualizar"));
+        refresh_btn.set_tooltip_text(Some(tr("Atualizar")));
         let lib_header = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         lib_header.append(&lib_title);
         lib_header.append(&spacer);
@@ -386,7 +387,7 @@ impl Studio {
             empty.set_margin_bottom(40);
             let e1 = gtk::Label::new(Some(text));
             e1.add_css_class("empty-title");
-            let e2 = gtk::Label::new(Some("APERTE REC PARA COMEÇAR"));
+            let e2 = gtk::Label::new(Some(tr("APERTE REC PARA COMEÇAR")));
             e2.add_css_class("hint");
             empty.append(&e1);
             empty.append(&e2);
@@ -398,8 +399,8 @@ impl Studio {
                 .build();
             (list, scroll)
         };
-        let (video_list, video_scroll) = make_list("NENHUM VÍDEO AINDA");
-        let (audio_list, audio_scroll) = make_list("NENHUM ÁUDIO AINDA");
+        let (video_list, video_scroll) = make_list(tr("NENHUM VÍDEO AINDA"));
+        let (audio_list, audio_scroll) = make_list(tr("NENHUM ÁUDIO AINDA"));
         let lib_stack = gtk::Stack::new();
         lib_stack.set_transition_type(gtk::StackTransitionType::Crossfade);
         lib_stack.set_transition_duration(220);
@@ -604,6 +605,24 @@ impl Studio {
         add("open-folder", Box::new(move || s.open_folder()));
         let s = self.clone();
         add("about", Box::new(move || s.show_about()));
+        let s = self.clone();
+        add(
+            "restart",
+            Box::new(move || {
+                if s.phase.get() != Phase::Idle {
+                    return;
+                }
+                // Start a new copy once this one has gone, then quit.
+                if let Ok(exe) = std::env::current_exe() {
+                    let _ = std::process::Command::new("sh")
+                        .arg("-c")
+                        .arg("sleep 1; exec \"$0\"")
+                        .arg(exe)
+                        .spawn();
+                }
+                s.app.quit();
+            }),
+        );
     }
 
     // ---------------------------------------------------------- settings
@@ -630,11 +649,11 @@ impl Studio {
         let idle = self.phase.get() == Phase::Idle;
         self.cursor_key.set_sensitive(idle && st.mode.records_video());
         self.cursor_key.set_tooltip_text(Some(if !st.mode.records_video() {
-            "Sem vídeo, sem cursor"
+            tr("Sem vídeo, sem cursor")
         } else if idle {
-            "Mostrar o cursor no vídeo"
+            tr("Mostrar o cursor no vídeo")
         } else {
-            "O cursor só pode ser trocado antes de começar a gravar"
+            tr("O cursor só pode ser trocado antes de começar a gravar")
         }));
     }
 
@@ -649,13 +668,13 @@ impl Studio {
         }
         let src = match (st.system_audio, st.microphone) {
             (true, true) => "PC + MIC",
-            (true, false) => "SOM DO PC",
+            (true, false) => tr("SOM DO PC"),
             (false, true) => "MIC",
-            (false, false) => "SEM SOM",
+            (false, false) => tr("SEM SOM"),
         };
         parts.push(src.into());
         if st.delay_seconds > 0 {
-            parts.push(format!("CONTAGEM {} S", st.delay_seconds));
+            parts.push(format!("{} {} S", tr("CONTAGEM"), st.delay_seconds));
         }
         parts.join(" · ")
     }
@@ -671,7 +690,7 @@ impl Studio {
             self.rec_button.set_sensitive(!blocked);
         }
         self.rec_hint.set_label(if blocked {
-            "LIGUE O SOM DO PC OU O MIC"
+            tr("LIGUE O SOM DO PC OU O MIC")
         } else {
             "CTRL+SHIFT+ALT+R"
         });
@@ -695,11 +714,11 @@ impl Studio {
     fn set_phase(&self, phase: Phase) {
         self.phase.set(phase);
         let (status, rec, live) = match phase {
-            Phase::Idle => ("PRONTO", "REC", false),
-            Phase::Preparing => ("PREPARANDO", "REC", false),
-            Phase::Countdown => ("CONTAGEM", "PARAR", false),
-            Phase::Recording => ("GRAVANDO", "STOP", true),
-            Phase::Saving => ("SALVANDO", "STOP", false),
+            Phase::Idle => (tr("PRONTO"), "REC", false),
+            Phase::Preparing => (tr("PREPARANDO"), "REC", false),
+            Phase::Countdown => (tr("CONTAGEM"), tr("PARAR"), false),
+            Phase::Recording => (tr("GRAVANDO"), "STOP", true),
+            Phase::Saving => (tr("SALVANDO"), "STOP", false),
         };
         self.status.set_label(status);
         self.rec_label.set_label(rec);
@@ -743,7 +762,7 @@ impl Studio {
     fn start(&self) {
         let st = self.settings.borrow().clone();
         if st.mode == Mode::AudioOnly && !st.system_audio && !st.microphone {
-            self.toast("Ligue o som do PC ou o microfone para gravar só áudio");
+            self.toast(tr("Ligue o som do PC ou o microfone para gravar só áudio"));
             return;
         }
         self.set_phase(Phase::Preparing);
@@ -884,12 +903,12 @@ impl Studio {
     fn recording_info(st: &Settings) -> String {
         let src = match (st.system_audio, st.microphone) {
             (true, true) => "PC + MIC",
-            (true, false) => "SOM DO PC",
+            (true, false) => tr("SOM DO PC"),
             (false, true) => "MIC",
-            (false, false) => "SEM SOM",
+            (false, false) => tr("SEM SOM"),
         };
         match st.mode {
-            Mode::AudioOnly => format!("SÓ ÁUDIO · {src} · {}", st.audio_format.label().to_uppercase()),
+            Mode::AudioOnly => format!("{} · {src} · {}", tr("SÓ ÁUDIO"), st.audio_format.label().to_uppercase()),
             m => format!(
                 "{} · {} · {} · {src}",
                 mode_name(m).to_uppercase(),
@@ -908,11 +927,11 @@ impl Studio {
         self.countdown_cancelled.set(false);
         self.set_phase(Phase::Countdown);
         self.info.set_label(match st.mode {
-            Mode::AudioOnly => "PREPARANDO A GRAVAÇÃO DE ÁUDIO",
-            Mode::Area => "DEIXE ESTA JANELA FORA DA ÁREA",
-            Mode::Window => "SÓ A JANELA ESCOLHIDA ENTRA NO VÍDEO",
-            Mode::Screen if Self::hides_window(st) => "A JANELA SOME QUANDO A GRAVAÇÃO COMEÇAR",
-            Mode::Screen => "ESTA JANELA VAI APARECER NO VÍDEO",
+            Mode::AudioOnly => tr("PREPARANDO A GRAVAÇÃO DE ÁUDIO"),
+            Mode::Area => tr("DEIXE ESTA JANELA FORA DA ÁREA"),
+            Mode::Window => tr("SÓ A JANELA ESCOLHIDA ENTRA NO VÍDEO"),
+            Mode::Screen if Self::hides_window(st) => tr("A JANELA SOME QUANDO A GRAVAÇÃO COMEÇAR"),
+            Mode::Screen => tr("ESTA JANELA VAI APARECER NO VÍDEO"),
         });
         for n in (1..=seconds).rev() {
             self.timecode.set_label(&format!("-00:00:{n:02}"));
@@ -968,8 +987,8 @@ impl Studio {
                 }
                 self.refresh_library();
                 let toast = adw::Toast::builder()
-                    .title("Gravação salva")
-                    .button_label("Abrir")
+                    .title(tr("Gravação salva"))
+                    .button_label(tr("Abrir"))
                     .timeout(6)
                     .build();
                 let s = self.clone();
@@ -978,7 +997,7 @@ impl Studio {
             }
             RecEvent::Failed(err) => {
                 self.refresh_library();
-                self.toast(&format!("A gravação falhou: {err}"));
+                self.toast(&format!("{}: {err}", tr("A gravação falhou")));
             }
         }
     }
@@ -1015,19 +1034,19 @@ impl Studio {
         self.timecode.set_label(&timecode(elapsed));
         self.controls.update(elapsed, level, paused);
         if paused {
-            self.status.set_label("PAUSA");
+            self.status.set_label(tr("PAUSA"));
             self.status_led.add_css_class("paused");
             self.timecode.add_css_class("paused");
             self.pause_button.set_icon_name("media-playback-start-symbolic");
-            self.pause_button.set_tooltip_text(Some("Continuar"));
+            self.pause_button.set_tooltip_text(Some(tr("Continuar")));
             self.reels.set_running(false);
             self.viz.push(0.0);
         } else {
-            self.status.set_label("GRAVANDO");
+            self.status.set_label(tr("GRAVANDO"));
             self.status_led.remove_css_class("paused");
             self.timecode.remove_css_class("paused");
             self.pause_button.set_icon_name("media-playback-pause-symbolic");
-            self.pause_button.set_tooltip_text(Some("Pausar"));
+            self.pause_button.set_tooltip_text(Some(tr("Pausar")));
             self.reels.set_running(true);
             self.viz.push(level);
         }
@@ -1102,8 +1121,8 @@ impl Studio {
                 }
             }
         }
-        self.tab_videos.set_label(&format!("VÍDEO {nv:02}"));
-        self.tab_audios.set_label(&format!("ÁUDIO {na:02}"));
+        self.tab_videos.set_label(&format!("{} {nv:02}", tr("VÍDEO")));
+        self.tab_audios.set_label(&format!("{} {na:02}", tr("ÁUDIO")));
 
         if !missing.is_empty() {
             let (tx, rx) = async_channel::unbounded::<(PathBuf, Meta)>();
@@ -1188,11 +1207,11 @@ impl Studio {
             actions.append(&b);
             b
         };
-        let play = mk("media-playback-start-symbolic", "Reproduzir");
+        let play = mk("media-playback-start-symbolic", tr("Reproduzir"));
         play.add_css_class("play");
-        let show = mk("folder-open-symbolic", "Mostrar na pasta");
-        let rename = mk("document-edit-symbolic", "Renomear");
-        let delete = mk("user-trash-symbolic", "Mover para a lixeira");
+        let show = mk("folder-open-symbolic", tr("Mostrar na pasta"));
+        let rename = mk("document-edit-symbolic", tr("Renomear"));
+        let delete = mk("user-trash-symbolic", tr("Mover para a lixeira"));
 
         let path = item.path.clone();
         for (button, what) in [(&play, 0), (&show, 1), (&rename, 2), (&delete, 3)] {
@@ -1229,7 +1248,7 @@ impl Studio {
         let s = self.clone();
         launcher.launch(Some(&self.window), None::<&gio::Cancellable>, move |res| {
             if let Err(e) = res {
-                s.toast(&format!("Não foi possível abrir: {e}"));
+                s.toast(&format!("{}: {e}", tr("Não foi possível abrir")));
             }
         });
     }
@@ -1250,10 +1269,10 @@ impl Studio {
         let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let ext = path.extension().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let entry = gtk::Entry::builder().text(&stem).activates_default(true).build();
-        let dialog = adw::AlertDialog::new(Some("Renomear gravação"), None);
+        let dialog = adw::AlertDialog::new(Some(tr("Renomear gravação")), None);
         dialog.set_extra_child(Some(&entry));
-        dialog.add_response("cancel", "Cancelar");
-        dialog.add_response("rename", "Renomear");
+        dialog.add_response("cancel", tr("Cancelar"));
+        dialog.add_response("rename", tr("Renomear"));
         dialog.set_response_appearance("rename", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("rename"));
         dialog.set_close_response("cancel");
@@ -1266,12 +1285,12 @@ impl Studio {
             }
             let name = field.text().trim().to_string();
             if name.is_empty() || name.contains('/') {
-                s.toast("Nome inválido");
+                s.toast(tr("Nome inválido"));
                 return;
             }
             let target = path.with_file_name(format!("{name}.{ext}"));
             if target.exists() {
-                s.toast("Já existe uma gravação com esse nome");
+                s.toast(tr("Já existe uma gravação com esse nome"));
                 return;
             }
             match std::fs::rename(&path, &target) {
@@ -1282,7 +1301,7 @@ impl Studio {
                     }
                     s.refresh_library();
                 }
-                Err(e) => s.toast(&format!("Não foi possível renomear: {e}")),
+                Err(e) => s.toast(&format!("{}: {e}", tr("Não foi possível renomear"))),
             }
         });
         dialog.present(Some(&self.window));
@@ -1294,9 +1313,9 @@ impl Studio {
             Ok(()) => {
                 self.meta_cache.borrow_mut().remove(path);
                 self.refresh_library();
-                self.toast("Movido para a lixeira");
+                self.toast(tr("Movido para a lixeira"));
             }
-            Err(e) => self.toast(&format!("Não foi possível apagar: {e}")),
+            Err(e) => self.toast(&format!("{}: {e}", tr("Não foi possível apagar"))),
         }
     }
 
@@ -1314,7 +1333,7 @@ impl Studio {
             .issue_url("https://github.com/Yvenscivel/fitavox/issues")
             .copyright("© 2026 Yvens Almeida")
             .license_type(gtk::License::MitX11)
-            .comments("Grave a tela, uma área, uma janela ou só o áudio do seu computador.")
+            .comments(tr("Grave a tela, uma área, uma janela ou só o áudio do seu computador."))
             .build();
         about.present(Some(&self.window));
     }
@@ -1333,7 +1352,7 @@ impl Studio {
         match page {
             "live" => {
                 self.set_phase(Phase::Recording);
-                self.info.set_label("SÓ ÁUDIO · PC + MIC · MP3");
+                self.info.set_label(&format!("{} · PC + MIC · MP3", tr("SÓ ÁUDIO")));
                 self.timecode.set_label("00:02:17");
                 for i in 0..64 {
                     let v = ((i as f32 * 0.55).sin().abs() * 0.5 + 0.1) * (0.6 + (i % 5) as f32 * 0.1);
@@ -1346,6 +1365,37 @@ impl Studio {
             }
             _ => {}
         }
+    }
+
+    /// UI self test: advance the fake recording by one frame (100 ms).
+    pub fn demo_tick(&self, frame: u32) {
+        let t = Duration::from_millis(137_000 + frame as u64 * 100);
+        self.timecode.set_label(&timecode(t));
+        let x = frame as f32;
+        let v = ((x * 0.9).sin().abs() * 0.55 + (x * 0.37).cos().abs() * 0.3) * if frame % 7 == 0 { 0.4 } else { 1.0 };
+        self.viz.push(v.min(1.0));
+        // Turn the reels a fixed step per frame instead of by the clock.
+        self.reels.set_running(false);
+        self.reels.set_angle(frame as f64 * 0.42);
+    }
+
+    /// UI self test: show the settings dialog.
+    pub fn demo_preferences(&self) {
+        self.open_preferences();
+    }
+
+    /// UI self test: the dialog on screen, if any.
+    pub fn visible_dialog(&self) -> Option<gtk::Widget> {
+        self.window.visible_dialog().map(|d| d.upcast())
+    }
+
+    /// UI self test: open the area selector over a picture.
+    pub fn demo_area(&self, background: gdk::Texture) {
+        let app = self.app.clone();
+        let initial = Some(crate::config::AreaFraction { x: 0.18, y: 0.2, w: 0.55, h: 0.5 });
+        glib::spawn_future_local(async move {
+            let _ = area::select_area(&app, None, initial, Some(background)).await;
+        });
     }
 
     pub fn controls(&self) -> &ControlBar {

@@ -1,5 +1,6 @@
 //! User settings, stored as JSON in ~/.config/fitavox/settings.json.
 
+use crate::i18n::tr;
 use std::{fs, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -70,7 +71,7 @@ impl AudioFormat {
         match self {
             AudioFormat::Mp3 => "MP3",
             AudioFormat::Opus => "Ogg Opus",
-            AudioFormat::Wav => "WAV (sem compressão)",
+            AudioFormat::Wav => tr("WAV (sem compressão)"),
         }
     }
 }
@@ -139,6 +140,8 @@ pub struct Settings {
     pub hide_window_on_screen: bool,
     pub restore_token: Option<String>,
     pub last_area: Option<AreaFraction>,
+    /// "en", "pt" or "es"; `None` follows the system.
+    pub language: Option<String>,
 }
 
 impl Default for Settings {
@@ -158,6 +161,7 @@ impl Default for Settings {
             hide_window_on_screen: true,
             restore_token: None,
             last_area: None,
+            language: None,
         }
     }
 }

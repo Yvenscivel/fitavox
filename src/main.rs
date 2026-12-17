@@ -1,4 +1,5 @@
 mod config;
+mod i18n;
 mod library;
 mod portal;
 mod recorder;
@@ -19,6 +20,8 @@ fn main() -> glib::ExitCode {
     if let Some(code) = selftest::run(&args) {
         std::process::exit(code);
     }
+    // Language first: it also sets LANGUAGE for GTK and libadwaita.
+    i18n::init(config::Settings::load().language.as_deref());
     gst::init().expect("GStreamer could not start");
 
     // FITAVOX_SNAPSHOT=out.png [FITAVOX_SNAPSHOT_PAGE=live|countdown|controls] renders
@@ -48,6 +51,12 @@ fn main() -> glib::ExitCode {
                 theme.add_search_path(concat!(env!("CARGO_MANIFEST_DIR"), "/data/icons"));
             }
             gtk::Window::set_default_icon_name(APP_ID);
+            if std::env::var_os("FITAVOX_SNAPSHOT").is_some()
+                && let Some(gs) = gtk::Settings::default()
+            {
+                // Screenshots: no opening animations half way through.
+                gs.set_gtk_enable_animations(false);
+            }
             app.set_accels_for_action("app.preferences", &["<Ctrl>comma"]);
             // Built here so the actions exist even when the app is started
             // by a shortcut (D-Bus activation) without being activated.
@@ -72,35 +81,112 @@ fn main() -> glib::ExitCode {
     app.run_with_args(&args[..1])
 }
 
+fn render(target: &gtk::Widget, out: &str) -> bool {
+    let paintable = gtk::WidgetPaintable::new(Some(target));
+    let (w, h) = (target.width(), target.height());
+    let snap = gtk::Snapshot::new();
+    paintable.snapshot(&snap, w as f64, h as f64);
+    if let Some(node) = snap.to_node() {
+        let renderer = gsk::CairoRenderer::new();
+        if let Some(display) = gdk::Display::default()
+            && renderer.realize_for_display(&display).is_ok()
+        {
+            let texture = renderer.render_texture(&node, None);
+            let _ = texture.save_to_png(out);
+            renderer.unrealize();
+            println!("snapshot {w}x{h} -> {out}");
+            return true;
+        }
+        eprintln!("snapshot: renderer failed");
+    }
+    false
+}
+
+/// FITAVOX_SNAPSHOT_PAGE: (empty) | live | countdown | controls | prefs |
+/// area (needs FITAVOX_SNAPSHOT_BG=image) | live-gif (writes OUT-NN.png,
+/// FITAVOX_SNAPSHOT_FRAMES frames 100 ms apart).
 fn take_snapshot(s: &Studio, out: String) {
     let page = std::env::var("FITAVOX_SNAPSHOT_PAGE").unwrap_or_default();
-    let target: gtk::Widget = if page == "controls" {
-        s.controls().window.present();
-        s.controls().update(Duration::from_secs(83), 0.4, false);
-        s.controls().window.clone().upcast()
-    } else {
-        s.preview_phase(&page);
-        s.window.clone().upcast()
-    };
     let app = s.window.application();
-    glib::timeout_add_local_once(Duration::from_millis(1800), move || {
-        let paintable = gtk::WidgetPaintable::new(Some(&target));
-        let (w, h) = (target.width(), target.height());
-        let snap = gtk::Snapshot::new();
-        paintable.snapshot(&snap, w as f64, h as f64);
-        if let Some(node) = snap.to_node() {
-            let renderer = gsk::CairoRenderer::new();
-            if let Some(display) = gdk::Display::default()
-                && renderer.realize_for_display(&display).is_ok()
-            {
-                let texture = renderer.render_texture(&node, None);
-                let _ = texture.save_to_png(&out);
-                renderer.unrealize();
-                println!("snapshot {w}x{h} -> {out}");
+    let main: gtk::Widget = s.window.clone().upcast();
+    let target = Rc::new(RefCell::new(main));
+    match page.as_str() {
+        "controls" => {
+            s.controls().window.present();
+            for i in 0..14 {
+                s.controls().update(Duration::from_secs(83), 0.25 + (i % 4) as f32 * 0.15, false);
+            }
+            target.replace(s.controls().window.clone().upcast());
+        }
+        "prefs" => {
+            // After the window is on screen, or the dialog opens on its own.
+            let s = s.clone();
+            glib::timeout_add_local_once(Duration::from_millis(700), move || s.demo_preferences());
+        }
+        "area" => {
+            let bg = std::env::var("FITAVOX_SNAPSHOT_BG").ok().and_then(|p| gdk::Texture::from_filename(p).ok());
+            if let Some(bg) = bg {
+                s.demo_area(bg);
             }
         }
-        if let Some(app) = app {
-            app.quit();
-        }
+        "live-gif" => s.preview_phase("live"),
+        other => s.preview_phase(other),
+    }
+
+    if page == "live-gif" {
+        let frames: u32 = std::env::var("FITAVOX_SNAPSHOT_FRAMES").ok().and_then(|f| f.parse().ok()).unwrap_or(30);
+        let s = s.clone();
+        let n = std::cell::Cell::new(0u32);
+        glib::timeout_add_local_once(Duration::from_millis(2500), move || {
+            glib::timeout_add_local(Duration::from_millis(40), move || {
+                let i = n.get();
+                // A widget waiting for layout draws nothing: keep trying until
+                // this frame is drawn, then change the picture for the next.
+                if !render(&target.borrow(), &format!("{out}-{i:02}.png")) {
+                    return glib::ControlFlow::Continue;
+                }
+                s.demo_tick(i);
+                n.set(i + 1);
+                if i + 1 >= frames {
+                    if let Some(app) = s.window.application() {
+                        app.quit();
+                    }
+                    return glib::ControlFlow::Break;
+                }
+                glib::ControlFlow::Continue
+            });
+        });
+        return;
+    }
+
+    let s2 = s.clone();
+    let tries = std::cell::Cell::new(0u32);
+    glib::timeout_add_local_once(Duration::from_millis(1800), move || {
+        // Retry until the target has been laid out and draws something.
+        glib::timeout_add_local(Duration::from_millis(200), move || {
+            if page == "area"
+                && let Some(app) = &app
+                && let Some(w) = app.windows().into_iter().find(|w| w.has_css_class("area-selector"))
+            {
+                target.replace(w.upcast());
+            }
+            if page == "prefs"
+                && let Some(d) = s2.visible_dialog()
+            {
+                target.replace(d);
+            }
+            tries.set(tries.get() + 1);
+            let done = render(&target.borrow(), &out);
+            if !done && tries.get() < 60 {
+                return glib::ControlFlow::Continue;
+            }
+            if !done {
+                eprintln!("snapshot: nothing to draw for {out}");
+            }
+            if let Some(app) = &app {
+                app.quit();
+            }
+            glib::ControlFlow::Break
+        });
     });
 }

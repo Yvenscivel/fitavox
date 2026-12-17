@@ -1,6 +1,7 @@
 //! Asks GNOME (through the ScreenCast desktop portal) for a screen or
 //! window stream. GNOME shows its own dialog to pick what to share.
 
+use crate::i18n::tr;
 use std::{os::fd::OwnedFd, rc::Rc};
 
 use anyhow::{Result, anyhow};
@@ -68,7 +69,7 @@ pub async fn request_stream(
 ) -> Result<Option<ScreenStream>> {
     let proxy = Screencast::new()
         .await
-        .map_err(|e| anyhow!("O portal de captura de tela não respondeu: {e}"))?;
+        .map_err(|e| anyhow!("{}: {e}", tr("O portal de captura de tela não respondeu")))?;
     let session = proxy.create_session(Default::default()).await?;
 
     let available = proxy.available_cursor_modes().await.unwrap_or(CursorMode::HIDDEN);
@@ -108,13 +109,13 @@ pub async fn request_stream(
         }
         Err(e) => {
             let _ = session.close().await;
-            return Err(anyhow!("GNOME recusou a captura de tela: {e}"));
+            return Err(anyhow!("{}: {e}", tr("GNOME recusou a captura de tela")));
         }
     };
 
     let Some(stream) = streams.streams().first() else {
         let _ = session.close().await;
-        return Err(anyhow!("Nenhuma tela foi escolhida"));
+        return Err(anyhow!(tr("Nenhuma tela foi escolhida")));
     };
     let node_id = stream.pipe_wire_node_id();
     let position = stream.position();

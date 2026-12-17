@@ -1,5 +1,6 @@
 //! Settings dialog.
 
+use crate::i18n::tr;
 use std::{cell::RefCell, rc::Rc};
 
 use adw::prelude::*;
@@ -16,44 +17,44 @@ pub fn show(
     on_change: Rc<dyn Fn()>,
 ) {
     let dialog = adw::PreferencesDialog::new();
-    dialog.set_title("Ajustes");
+    dialog.set_title(tr("Ajustes"));
     dialog.set_search_enabled(false);
 
     let page = adw::PreferencesPage::new();
-    page.set_title("Gravação");
+    page.set_title(tr("Gravação"));
     page.set_icon_name(Some("media-record-symbolic"));
 
     // --- video
     let video = adw::PreferencesGroup::new();
-    video.set_title("Vídeo");
+    video.set_title(tr("Vídeo"));
 
     let st = settings.borrow().clone();
 
     let vformat = combo(
-        "Formato do vídeo",
+        tr("Formato do vídeo"),
         &VideoFormat::ALL.map(|f| f.label()),
         VideoFormat::ALL.iter().position(|f| *f == st.video_format).unwrap_or(0),
     );
     hook(&vformat, &settings, &on_change, |s, i| s.video_format = VideoFormat::ALL[i]);
 
     let quality = combo(
-        "Qualidade da imagem",
+        tr("Qualidade da imagem"),
         &Quality::ALL.map(|q| q.label()),
         Quality::ALL.iter().position(|q| *q == st.quality).unwrap_or(0),
     );
-    quality.set_subtitle("Telas menores que a opção ficam no tamanho original");
+    quality.set_subtitle(tr("Telas menores que a opção ficam no tamanho original"));
     hook(&quality, &settings, &on_change, |s, i| s.quality = Quality::ALL[i]);
 
     let fps = combo(
-        "Quadros por segundo",
+        tr("Quadros por segundo"),
         &["30 fps", "60 fps"],
         RATES.iter().position(|r| *r == st.framerate).unwrap_or(0),
     );
     hook(&fps, &settings, &on_change, |s, i| s.framerate = RATES[i]);
 
     let ask = adw::SwitchRow::builder()
-        .title("Perguntar qual tela gravar toda vez")
-        .subtitle("Desligado, repete a última tela escolhida")
+        .title(tr("Perguntar qual tela gravar toda vez"))
+        .subtitle(tr("Desligado, repete a última tela escolhida"))
         .active(st.ask_screen_every_time)
         .build();
     {
@@ -70,8 +71,8 @@ pub fn show(
         });
     }
     let hide = adw::SwitchRow::builder()
-        .title("Esconder esta janela ao gravar a tela inteira")
-        .subtitle("Desligue se ela fica num segundo monitor; em Área e Janela ela sempre fica aberta")
+        .title(tr("Esconder esta janela ao gravar a tela inteira"))
+        .subtitle(tr("Desligue se ela fica num segundo monitor; em Área e Janela ela sempre fica aberta"))
         .active(st.hide_window_on_screen)
         .build();
     {
@@ -90,10 +91,10 @@ pub fn show(
 
     // --- audio
     let audio = adw::PreferencesGroup::new();
-    audio.set_title("Só áudio");
-    audio.set_description(Some("Formato usado quando o modo \"Só áudio\" está escolhido"));
+    audio.set_title(tr("Só áudio"));
+    audio.set_description(Some(tr("Formato usado no modo Só áudio")));
     let aformat = combo(
-        "Formato do áudio",
+        tr("Formato do áudio"),
         &AudioFormat::ALL.map(|f| f.label()),
         AudioFormat::ALL.iter().position(|f| *f == st.audio_format).unwrap_or(0),
     );
@@ -102,22 +103,22 @@ pub fn show(
 
     // --- general
     let general = adw::PreferencesGroup::new();
-    general.set_title("Geral");
+    general.set_title(tr("Geral"));
     let delay = combo(
-        "Contagem antes de gravar",
-        &["Sem contagem", "3 segundos", "5 segundos", "10 segundos"],
+        tr("Contagem antes de gravar"),
+        &[tr("Sem contagem"), tr("3 segundos"), tr("5 segundos"), tr("10 segundos")],
         DELAYS.iter().position(|d| *d == st.delay_seconds).unwrap_or(1),
     );
     hook(&delay, &settings, &on_change, |s, i| s.delay_seconds = DELAYS[i]);
 
     let folder_row = adw::ActionRow::builder()
-        .title("Pasta das gravações")
+        .title(tr("Pasta das gravações"))
         .subtitle(st.folder().display().to_string())
         .build();
     let pick = gtk::Button::from_icon_name("folder-open-symbolic");
     pick.set_valign(gtk::Align::Center);
     pick.add_css_class("flat");
-    pick.set_tooltip_text(Some("Escolher pasta"));
+    pick.set_tooltip_text(Some(tr("Escolher pasta")));
     folder_row.add_suffix(&pick);
     folder_row.set_activatable_widget(Some(&pick));
     {
@@ -127,7 +128,7 @@ pub fn show(
         let dialog = dialog.clone();
         pick.connect_clicked(move |_| {
             let chooser = gtk::FileDialog::builder()
-                .title("Pasta das gravações")
+                .title(tr("Pasta das gravações"))
                 .modal(true)
                 .initial_folder(&gio::File::for_path(settings.borrow().folder()))
                 .build();
@@ -146,17 +147,43 @@ pub fn show(
             });
         });
     }
+    let languages = ["", "en", "pt", "es"];
+    let current = st.language.as_deref().unwrap_or("");
+    let language = combo(
+        tr("Idioma"),
+        &[tr("Idioma do sistema"), "English", "Português (Brasil)", "Español"],
+        languages.iter().position(|l| *l == current).unwrap_or(0),
+    );
+    {
+        let settings = settings.clone();
+        let on_change = on_change.clone();
+        let dialog = dialog.clone();
+        language.connect_selected_notify(move |row| {
+            let i = row.selected() as usize;
+            let Some(code) = languages.get(i) else { return };
+            settings.borrow_mut().language = (!code.is_empty()).then(|| code.to_string());
+            on_change();
+            let toast = adw::Toast::builder()
+                .title(tr("Reinicie o Fitavox para trocar o idioma"))
+                .button_label(tr("Reiniciar"))
+                .action_name("app.restart")
+                .timeout(8)
+                .build();
+            dialog.add_toast(toast);
+        });
+    }
+    general.add(&language);
     general.add(&delay);
     general.add(&folder_row);
 
     // --- shortcuts (informative)
     let keys = adw::PreferencesGroup::new();
-    keys.set_title("Atalhos do teclado");
-    keys.set_description(Some("Funcionam em qualquer lugar do GNOME, mesmo com a janela escondida"));
+    keys.set_title(tr("Atalhos do teclado"));
+    keys.set_description(Some(tr("Funcionam em qualquer lugar do GNOME, mesmo com a janela escondida")));
     for (combo_text, what) in [
-        ("Ctrl + Shift + Alt + R", "Abrir, ou parar e salvar a gravação"),
-        ("Ctrl + Shift + Alt + T", "Mostrar ou esconder o controle flutuante"),
-        ("Ctrl + Shift + Alt + P", "Pausar ou continuar"),
+        ("Ctrl + Shift + Alt + R", tr("Abrir, ou parar e salvar a gravação")),
+        ("Ctrl + Shift + Alt + T", tr("Mostrar ou esconder o controle flutuante")),
+        ("Ctrl + Shift + Alt + P", tr("Pausar ou continuar")),
     ] {
         let row = adw::ActionRow::builder().title(what).build();
         let label = gtk::Label::new(Some(combo_text));
