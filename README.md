@@ -1,0 +1,76 @@
+<h1 align="center">
+  <img alt="" src="data/icons/hicolor/scalable/apps/io.ya.ScreenRecorder.svg" width="128" height="128"/>
+  <br>
+  YA Screen Recorder
+</h1>
+
+<p align="center"><strong>Gravador de tela e de áudio para o GNOME, com um painel escuro no estilo estúdio.</strong></p>
+
+<p align="center"><img alt="Painel do YA Screen Recorder" src="docs/dashboard.png" width="760"/></p>
+
+## O que ele faz
+
+- **Quatro modos:** tela inteira, uma área que você desenha, uma janela, ou **só áudio**, sem vídeo.
+- **Fontes de som:** som do computador, microfone, ou os dois juntos. No modo só áudio, grava em
+  MP3, Ogg Opus ou WAV.
+- **Controle flutuante:** uma pílula pequena com o tempo, o nível do som, pausar, parar e
+  esconder. Ela fica fora do vídeo: aparece sozinha quando não pode ser gravada (só áudio ou
+  gravando uma janela). Gravando a tela, ela fica escondida e aparece quando você pede (atalho ou
+  ícone do dock); arraste para outro monitor e ela fica lá.
+- **Minhas gravações:** lista de vídeos e áudios com miniatura, duração e tamanho; tocar, mostrar
+  na pasta, renomear e mandar para a lixeira.
+- **Contagem animada** antes de começar, pausa sem buraco no arquivo, e o vídeo sai em MP4
+  (H.264), WebM (VP8) ou Matroska.
+
+<p align="center"><img alt="Gravando só áudio" src="docs/recording.png" width="760"/></p>
+
+### Por que o controle não pode ficar visível na tela gravada?
+
+No GNOME com Wayland, um aplicativo não consegue tirar a própria janela de uma gravação da tela
+inteira: tudo que aparece no monitor gravado entra no vídeo. Por isso o controle se esconde nesses
+modos e só aparece quando você chama.
+
+## Atalhos
+
+| Atalho | Ação |
+| --- | --- |
+| Ctrl + Shift + Alt + R | Abrir o app, ou parar e salvar a gravação |
+| Ctrl + Shift + Alt + T | Mostrar ou esconder o controle flutuante |
+| Ctrl + Shift + Alt + P | Pausar ou continuar |
+
+O `install.sh` registra esses atalhos no GNOME (Configurações › Teclado › Atalhos personalizados).
+
+## Instalar
+
+Dependências (Ubuntu 26.04 ou mais novo):
+
+```sh
+sudo apt install rustc cargo libgtk-4-dev libadwaita-1-dev libgstreamer1.0-dev \
+  libgstreamer-plugins-base1.0-dev gstreamer1.0-pipewire gstreamer1.0-plugins-good \
+  gstreamer1.0-plugins-ugly gstreamer1.0-libav
+```
+
+Compilar e instalar para o seu usuário (em `~/.local`, sem sudo):
+
+```sh
+git clone https://github.com/Yvenscivel/ya-screen-recorder.git
+cd ya-screen-recorder
+sh install.sh
+```
+
+Para remover: `sh uninstall.sh` (as gravações ficam).
+
+## Testes do motor de gravação
+
+Sem abrir a janela:
+
+```sh
+cargo build
+./target/debug/ya-screen-recorder --selftest-audio /tmp/a.mp3 4 both --pause
+./target/debug/ya-screen-recorder --selftest-video /tmp/v.mp4 3 --area
+./target/debug/ya-screen-recorder --analyze /tmp/a.mp3
+```
+
+## Licença
+
+MIT © 2026 Yvens Almeida. Veja [LICENSE](LICENSE).

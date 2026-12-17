@@ -1,0 +1,19 @@
+[Desktop Entry]
+Name=YA Screen Recorder
+Comment=Record your screen, an area, a window or only the audio
+Comment[pt_BR]=Grave a tela, uma área, uma janela ou só o áudio
+Exec=ya-screen-recorder
+Icon=io.ya.ScreenRecorder
+Terminal=false
+Type=Application
+Categories=GTK;GNOME;AudioVideo;Recorder;
+Keywords=Screencast;Recorder;Screen;Video;Audio;Gravador;Tela;
+StartupNotify=true
+DBusActivatable=true
+X-GNOME-UsesNotifications=true
+Actions=toggle-record;
+
+[Desktop Action toggle-record]
+Name=Start or Stop Recording
+Name[pt_BR]=Iniciar ou parar gravação
+Exec=gapplication action io.ya.ScreenRecorder toggle-record

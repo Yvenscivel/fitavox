@@ -1,0 +1,26 @@
+[package]
+name = "ya-screen-recorder"
+version = "2.0.0"
+edition = "2024"
+authors = ["Yvens Almeida"]
+license = "MIT"
+description = "Screen and audio recorder for GNOME"
+repository = "https://github.com/Yvenscivel/ya-screen-recorder"
+rust-version = "1.89"
+
+[dependencies]
+adw = { package = "libadwaita", version = "0.9", features = ["v1_8"] }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_20"] }
+gst = { package = "gstreamer", version = "0.25" }
+gst-audio = { package = "gstreamer-audio", version = "0.25" }
+ashpd = { version = "0.14", default-features = false, features = ["async-io", "screencast", "gtk4_wayland", "gtk4_x11"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+async-channel = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

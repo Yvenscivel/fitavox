@@ -1,0 +1,490 @@
+/* YA Screen Recorder — dark studio theme */
+
+:root {
+  --accent-bg-color: #7c5cff;
+  --accent-color: #a995ff;
+  --accent-fg-color: #ffffff;
+  --window-bg-color: #0b0d13;
+  --window-fg-color: #eef0f6;
+  --view-bg-color: #0b0d13;
+  --headerbar-bg-color: #0b0d13;
+  --headerbar-shade-color: transparent;
+  --popover-bg-color: #171b27;
+  --dialog-bg-color: #11141d;
+  --card-bg-color: #141824;
+}
+
+window.main-window {
+  background-color: #0b0d13;
+  background-image: radial-gradient(circle at 85% -10%, alpha(#7c5cff, 0.20), transparent 45%),
+                    radial-gradient(circle at -10% 110%, alpha(#ff3b5c, 0.10), transparent 40%);
+}
+
+headerbar.studio {
+  background: transparent;
+  box-shadow: none;
+  min-height: 52px;
+}
+
+.brand-title {
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.2px;
+}
+
+.brand-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #cbbfff;
+  background-color: alpha(#7c5cff, 0.18);
+  border: 1px solid alpha(#7c5cff, 0.35);
+}
+
+/* ---------- cards ---------- */
+
+.studio-card {
+  background-color: alpha(#161a27, 0.92);
+  border: 1px solid alpha(white, 0.06);
+  border-radius: 22px;
+  box-shadow: 0 18px 40px alpha(black, 0.35), inset 0 1px alpha(white, 0.04);
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  color: alpha(white, 0.42);
+}
+
+/* ---------- mode cards ---------- */
+
+.mode-card {
+  min-width: 112px;
+  min-height: 86px;
+  padding: 10px 6px;
+  border-radius: 16px;
+  background-color: alpha(white, 0.035);
+  border: 1px solid alpha(white, 0.06);
+  color: alpha(white, 0.72);
+  transition: all 220ms cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.mode-card:hover {
+  background-color: alpha(white, 0.07);
+  color: white;
+  transform: translateY(-2px);
+}
+
+.mode-card:checked {
+  color: white;
+  background-image: linear-gradient(160deg, alpha(#7c5cff, 0.42), alpha(#7c5cff, 0.14));
+  border-color: alpha(#a995ff, 0.75);
+  box-shadow: 0 10px 26px alpha(#7c5cff, 0.30);
+}
+
+.mode-card image {
+  -gtk-icon-size: 26px;
+  transition: all 220ms ease;
+}
+
+.mode-card:checked image {
+  color: #ffffff;
+}
+
+.mode-card label {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+/* ---------- source tiles ---------- */
+
+.source-tile {
+  min-width: 118px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background-color: alpha(white, 0.035);
+  border: 1px solid alpha(white, 0.06);
+  transition: all 200ms ease;
+}
+
+.source-tile:hover {
+  background-color: alpha(white, 0.07);
+}
+
+.source-tile image {
+  -gtk-icon-size: 20px;
+  color: alpha(white, 0.45);
+  transition: color 200ms ease;
+}
+
+.source-tile .tile-name {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.source-tile .tile-state {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  color: alpha(white, 0.38);
+}
+
+.source-tile:checked {
+  background-color: alpha(#2ee6a6, 0.10);
+  border-color: alpha(#2ee6a6, 0.45);
+}
+
+.source-tile:checked image,
+.source-tile:checked .tile-state {
+  color: #39f0b0;
+}
+
+.source-tile:disabled {
+  opacity: 0.35;
+}
+
+/* ---------- chips ---------- */
+
+.chip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  color: alpha(white, 0.70);
+  background-color: alpha(white, 0.05);
+  border: 1px solid alpha(white, 0.06);
+}
+
+button.chip-button {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 12px;
+  min-height: 0;
+  border-radius: 999px;
+}
+
+/* ---------- REC button ---------- */
+
+@keyframes rec-breathe {
+  0%   { box-shadow: 0 0 0 0 alpha(#ff3b5c, 0.45), 0 16px 40px alpha(#ff3b5c, 0.35); }
+  70%  { box-shadow: 0 0 0 22px alpha(#ff3b5c, 0.0), 0 16px 40px alpha(#ff3b5c, 0.35); }
+  100% { box-shadow: 0 0 0 0 alpha(#ff3b5c, 0.0), 0 16px 40px alpha(#ff3b5c, 0.35); }
+}
+
+.rec-ring {
+  padding: 10px;
+  border-radius: 999px;
+  background-image: linear-gradient(145deg, alpha(white, 0.08), alpha(white, 0.01));
+  border: 1px solid alpha(white, 0.06);
+}
+
+button.rec-button {
+  min-width: 150px;
+  min-height: 150px;
+  border-radius: 999px;
+  padding: 0;
+  color: white;
+  background-image: radial-gradient(circle at 35% 30%, #ff7f8f, #ff3b5c 45%, #c8102e 100%);
+  border: none;
+  animation: rec-breathe 2.4s ease-out infinite;
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 180ms ease;
+}
+
+button.rec-button:hover {
+  transform: scale(1.05);
+  filter: brightness(1.08);
+}
+
+button.rec-button:active {
+  transform: scale(0.96);
+}
+
+button.rec-button:disabled {
+  animation: none;
+  filter: grayscale(0.8) brightness(0.6);
+}
+
+.rec-label {
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.rec-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: alpha(white, 0.85);
+}
+
+.hint {
+  font-size: 12px;
+  color: alpha(white, 0.40);
+}
+
+/* ---------- countdown ---------- */
+
+@keyframes tick-a {
+  from { transform: scale(1.6); opacity: 0; }
+  35%  { transform: scale(1.0); opacity: 1; }
+  to   { transform: scale(0.92); opacity: 0.85; }
+}
+@keyframes tick-b {
+  from { transform: scale(1.6); opacity: 0; }
+  35%  { transform: scale(1.0); opacity: 1; }
+  to   { transform: scale(0.92); opacity: 0.85; }
+}
+
+.countdown-number {
+  font-size: 120px;
+  font-weight: 900;
+  color: white;
+}
+.countdown-number.tick-a { animation: tick-a 1s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.countdown-number.tick-b { animation: tick-b 1s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+
+.countdown-caption {
+  font-size: 15px;
+  font-weight: 600;
+  color: alpha(white, 0.65);
+}
+
+/* ---------- recording view ---------- */
+
+@keyframes live-dot {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.25; }
+}
+
+.live-pill {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1.6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  color: #ff6b81;
+  background-color: alpha(#ff3b5c, 0.14);
+  border: 1px solid alpha(#ff3b5c, 0.35);
+}
+
+.live-pill.paused {
+  color: #ffd166;
+  background-color: alpha(#ffd166, 0.12);
+  border-color: alpha(#ffd166, 0.35);
+}
+
+.live-dot {
+  min-width: 10px;
+  min-height: 10px;
+  border-radius: 999px;
+  background-color: #ff3b5c;
+  animation: live-dot 1.2s ease-in-out infinite;
+}
+
+.live-dot.paused {
+  background-color: #ffd166;
+  animation: none;
+}
+
+.big-timer {
+  font-size: 64px;
+  font-weight: 800;
+  font-feature-settings: "tnum";
+  letter-spacing: 1px;
+}
+
+button.round-control {
+  min-width: 64px;
+  min-height: 64px;
+  border-radius: 999px;
+  padding: 0;
+  background-color: alpha(white, 0.08);
+  border: 1px solid alpha(white, 0.08);
+  transition: all 180ms ease;
+}
+
+button.round-control:hover {
+  background-color: alpha(white, 0.14);
+  transform: scale(1.06);
+}
+
+button.round-control image { -gtk-icon-size: 24px; }
+
+button.round-control.stop {
+  background-image: linear-gradient(145deg, #ff5a73, #d61a3c);
+  color: white;
+  box-shadow: 0 10px 24px alpha(#ff3b5c, 0.35);
+}
+
+/* ---------- library ---------- */
+
+.tab-switch {
+  padding: 3px;
+  border-radius: 12px;
+  background-color: alpha(white, 0.05);
+}
+
+.tab-switch button {
+  border-radius: 9px;
+  padding: 5px 14px;
+  font-weight: 700;
+  min-height: 0;
+  background: transparent;
+  color: alpha(white, 0.6);
+  transition: all 200ms ease;
+}
+
+.tab-switch button:checked {
+  color: white;
+  background-color: alpha(#7c5cff, 0.35);
+  box-shadow: 0 4px 12px alpha(#7c5cff, 0.25);
+}
+
+.library-list {
+  background: transparent;
+}
+
+.library-list > row {
+  padding: 0;
+  margin: 2px 6px;
+  border-radius: 14px;
+  transition: background-color 180ms ease;
+}
+
+.library-list > row:hover {
+  background-color: alpha(white, 0.045);
+}
+
+.rec-row {
+  padding: 8px 10px;
+}
+
+.thumb-frame {
+  border-radius: 10px;
+  background-image: linear-gradient(135deg, #262c40, #171b27);
+  border: 1px solid alpha(white, 0.06);
+}
+
+.thumb-frame.audio {
+  background-image: linear-gradient(135deg, alpha(#7c5cff, 0.55), alpha(#ff3b5c, 0.35));
+}
+
+.thumb-frame image {
+  color: alpha(white, 0.75);
+  -gtk-icon-size: 22px;
+}
+
+.duration-badge {
+  font-size: 10px;
+  font-weight: 800;
+  font-feature-settings: "tnum";
+  padding: 1px 6px;
+  margin: 4px;
+  border-radius: 6px;
+  color: white;
+  background-color: alpha(black, 0.65);
+}
+
+.row-title {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.row-sub {
+  font-size: 12px;
+  color: alpha(white, 0.45);
+}
+
+.row-meta {
+  font-size: 12px;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+  color: alpha(white, 0.55);
+}
+
+.row-actions {
+  opacity: 0.35;
+  transition: opacity 200ms ease;
+}
+
+.library-list > row:hover .row-actions {
+  opacity: 1;
+}
+
+.row-actions button {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+.row-actions button.danger:hover {
+  color: #ff6b81;
+  background-color: alpha(#ff3b5c, 0.14);
+}
+
+.empty-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: alpha(white, 0.75);
+}
+
+.empty-icon {
+  -gtk-icon-size: 48px;
+  color: alpha(#a995ff, 0.6);
+}
+
+/* ---------- floating control bar ---------- */
+
+window.control-bar,
+window.control-bar.background {
+  background: transparent;
+}
+
+.control-surface {
+  margin: 6px;
+  padding: 8px 10px 8px 16px;
+  border-radius: 999px;
+  background-color: alpha(#12151f, 0.96);
+  border: 1px solid alpha(white, 0.10);
+  box-shadow: 0 10px 28px alpha(black, 0.45);
+}
+
+.control-timer {
+  font-size: 18px;
+  font-weight: 800;
+  font-feature-settings: "tnum";
+}
+
+.control-surface button {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 999px;
+}
+
+.control-surface button.stop {
+  background-image: linear-gradient(145deg, #ff5a73, #d61a3c);
+  color: white;
+}
+
+/* ---------- area selector ---------- */
+
+window.area-selector,
+window.area-selector.background {
+  background: transparent;
+}
+
+.area-toolbar {
+  margin-top: 28px;
+  padding: 8px 8px 8px 18px;
+  border-radius: 999px;
+  background-color: alpha(#12151f, 0.95);
+  border: 1px solid alpha(white, 0.12);
+  box-shadow: 0 12px 30px alpha(black, 0.45);
+}
+
+.area-toolbar label {
+  font-weight: 600;
+}
