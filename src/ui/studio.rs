@@ -1,4 +1,6 @@
-//! The main window (dashboard) and the recording flow.
+//! The main window and the recording flow. Visual identity: a tape deck,
+//! with a black display, spinning reels, physical keys and one signal
+//! orange.
 
 use std::{
     cell::{Cell, RefCell},
@@ -12,7 +14,13 @@ use adw::prelude::*;
 use anyhow::Result;
 use gtk::{gdk, gio, glib};
 
-use super::{area, controls::ControlBar, prefs, visualizer::Visualizer};
+use super::{
+    area,
+    controls::ControlBar,
+    deck::{self, Reels},
+    prefs,
+    visualizer::Visualizer,
+};
 use crate::{
     config::{Mode, Settings},
     library::{self, Item, Kind, Meta},
@@ -36,15 +44,8 @@ struct Active {
     monitor: Option<gdk::Monitor>,
 }
 
-#[derive(Clone)]
-struct Tile {
-    button: gtk::ToggleButton,
-    state: gtk::Label,
-}
-
 struct RowWidgets {
     thumb: gtk::Picture,
-    badge: gtk::Label,
     meta: gtk::Label,
     item: Item,
 }
@@ -54,23 +55,21 @@ pub struct Inner {
     settings: Rc<RefCell<Settings>>,
     pub window: adw::ApplicationWindow,
     toasts: adw::ToastOverlay,
-    hero: gtk::Stack,
     modes: Vec<(Mode, gtk::ToggleButton)>,
-    sys_tile: Tile,
-    mic_tile: Tile,
-    cursor_tile: Tile,
-    chips: gtk::Box,
+    sys_key: gtk::ToggleButton,
+    mic_key: gtk::ToggleButton,
+    cursor_key: gtk::ToggleButton,
+    status: gtk::Label,
+    status_led: gtk::Box,
+    timecode: gtk::Label,
+    info: gtk::Label,
+    reels: Reels,
+    viz: Visualizer,
     rec_button: gtk::Button,
-    rec_sub: gtk::Label,
+    rec_label: gtk::Label,
     rec_hint: gtk::Label,
-    count_label: gtk::Label,
-    count_caption: gtk::Label,
-    live_pill: gtk::Label,
-    live_dot: gtk::Box,
-    big_timer: gtk::Label,
-    live_caption: gtk::Label,
-    live_pause: gtk::Button,
-    live_viz: Visualizer,
+    pause_reveal: gtk::Revealer,
+    pause_button: gtk::Button,
     tab_videos: gtk::ToggleButton,
     tab_audios: gtk::ToggleButton,
     lib_stack: gtk::Stack,
@@ -80,7 +79,6 @@ pub struct Inner {
     phase: Cell<Phase>,
     active: RefCell<Option<Active>>,
     countdown_cancelled: Cell<bool>,
-    countdown_tick: Cell<bool>,
     meta_cache: RefCell<HashMap<PathBuf, Meta>>,
     rows: RefCell<HashMap<PathBuf, RowWidgets>>,
     folder_monitor: RefCell<Option<gio::FileMonitor>>,
@@ -102,39 +100,13 @@ impl std::ops::Deref for Studio {
 
 // ---------------------------------------------------------------- building
 
-fn label(text: &str, class: &str) -> gtk::Label {
+fn label(text: &str, classes: &[&str]) -> gtk::Label {
     let l = gtk::Label::new(Some(text));
-    if !class.is_empty() {
-        l.add_css_class(class);
+    for c in classes {
+        l.add_css_class(c);
     }
     l.set_xalign(0.0);
     l
-}
-
-fn mode_card(icon: &str, text: &str) -> gtk::ToggleButton {
-    let b = gtk::ToggleButton::new();
-    b.add_css_class("mode-card");
-    let v = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    v.set_valign(gtk::Align::Center);
-    v.append(&gtk::Image::from_icon_name(icon));
-    let l = gtk::Label::new(Some(text));
-    v.append(&l);
-    b.set_child(Some(&v));
-    b
-}
-
-fn source_tile(icon: &str, name: &str) -> Tile {
-    let button = gtk::ToggleButton::new();
-    button.add_css_class("source-tile");
-    let h = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    h.append(&gtk::Image::from_icon_name(icon));
-    let v = gtk::Box::new(gtk::Orientation::Vertical, 1);
-    v.append(&label(name, "tile-name"));
-    let state = label("DESLIGADO", "tile-state");
-    v.append(&state);
-    h.append(&v);
-    button.set_child(Some(&h));
-    Tile { button, state }
 }
 
 fn mode_name(mode: Mode) -> &'static str {
@@ -146,6 +118,63 @@ fn mode_name(mode: Mode) -> &'static str {
     }
 }
 
+/// A square "hardware" key: number in the corner, icon, short caption.
+fn mode_key(num: &str, icon: &str, caption: &str) -> gtk::ToggleButton {
+    let b = gtk::ToggleButton::new();
+    b.add_css_class("key");
+    b.add_css_class("mode-key");
+    let v = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let top = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    top.append(&label(num, &["key-num"]));
+    v.append(&top);
+    let img = gtk::Image::from_icon_name(icon);
+    img.set_pixel_size(22);
+    img.set_halign(gtk::Align::Start);
+    img.set_vexpand(true);
+    img.set_valign(gtk::Align::End);
+    v.append(&img);
+    v.append(&label(caption, &["key-label"]));
+    b.set_child(Some(&v));
+    b
+}
+
+/// An input key with a status LED.
+fn led_key(icon: &str, caption: &str) -> gtk::ToggleButton {
+    let b = gtk::ToggleButton::new();
+    b.add_css_class("key");
+    b.add_css_class("led-key");
+    let v = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let top = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    let img = gtk::Image::from_icon_name(icon);
+    img.set_pixel_size(18);
+    img.set_hexpand(true);
+    img.set_halign(gtk::Align::Start);
+    top.append(&img);
+    let led = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    led.add_css_class("led");
+    led.set_valign(gtk::Align::Start);
+    top.append(&led);
+    v.append(&top);
+    let l = label(caption, &["key-label"]);
+    l.set_vexpand(true);
+    l.set_valign(gtk::Align::End);
+    v.append(&l);
+    b.set_child(Some(&v));
+    b
+}
+
+fn section(title: &str, child: &impl IsA<gtk::Widget>) -> gtk::Box {
+    let v = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    v.append(&label(title, &["section-title"]));
+    v.append(child);
+    v
+}
+
+fn timecode(d: Duration) -> String {
+    let s = d.as_secs();
+    format!("{:02}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60)
+}
+
 impl Studio {
     pub fn new(app: &adw::Application) -> Self {
         let settings = Rc::new(RefCell::new(Settings::load()));
@@ -153,27 +182,27 @@ impl Studio {
         let window = adw::ApplicationWindow::builder()
             .application(app)
             .title("YA Screen Recorder")
-            .default_width(1000)
-            .default_height(720)
-            .width_request(820)
-            .height_request(620)
+            .default_width(1020)
+            .default_height(760)
+            .width_request(860)
+            .height_request(640)
             .build();
-        window.add_css_class("main-window");
+        window.add_css_class("deck");
 
-        // header
+        // ---- header: wordmark + barcode
         let header = adw::HeaderBar::new();
-        header.add_css_class("studio");
+        header.add_css_class("deck-header");
+        let ya = gtk::Label::new(Some("YA"));
+        ya.add_css_class("wordmark-ya");
+        let name = gtk::Label::new(Some("SCREEN RECORDER"));
+        name.add_css_class("wordmark");
         let brand = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-        let logo = gtk::Image::from_icon_name("io.ya.ScreenRecorder");
-        logo.set_pixel_size(26);
-        brand.append(&logo);
-        brand.append(&label("YA Screen Recorder", "brand-title"));
-        let badge = gtk::Label::new(Some("STUDIO"));
-        badge.add_css_class("brand-badge");
-        badge.set_valign(gtk::Align::Center);
-        brand.append(&badge);
-        header.set_title_widget(Some(&brand));
-
+        brand.append(&ya);
+        brand.append(&name);
+        brand.append(&deck::barcode(64, 14));
+        brand.set_margin_start(6);
+        header.pack_start(&brand);
+        header.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
         let menu = gio::Menu::new();
         menu.append(Some("Ajustes"), Some("app.preferences"));
         menu.append(Some("Abrir pasta das gravações"), Some("app.open-folder"));
@@ -182,21 +211,78 @@ impl Studio {
             .icon_name("open-menu-symbolic")
             .menu_model(&menu)
             .tooltip_text("Menu")
+            .primary(true)
             .build();
-        let prefs_button = gtk::Button::from_icon_name("emblem-system-symbolic");
-        prefs_button.set_tooltip_text(Some("Ajustes"));
-        prefs_button.set_action_name(Some("app.preferences"));
         header.pack_end(&menu_button);
-        header.pack_end(&prefs_button);
 
-        // ---- hero: setup page
+        // ---- display
+        let reels = Reels::new(210, 92);
+        reels.area.set_valign(gtk::Align::Center);
+
+        let status_led = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        status_led.add_css_class("status-led");
+        status_led.set_valign(gtk::Align::Center);
+        let status = label("PRONTO", &["status"]);
+        let status_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        status_row.append(&status_led);
+        status_row.append(&status);
+        let timecode_label = label("00:00:00", &["timecode"]);
+        let info = label("", &["display-info"]);
+        info.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        let viz = Visualizer::new(64, 420, 34);
+        viz.area.set_halign(gtk::Align::Start);
+        let readout = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        readout.set_hexpand(true);
+        readout.set_valign(gtk::Align::Center);
+        readout.append(&status_row);
+        readout.append(&timecode_label);
+        readout.append(&info);
+        readout.append(&viz.area);
+
+        let rec_label = gtk::Label::new(Some("REC"));
+        rec_label.add_css_class("rec-text");
+        let rec_button = gtk::Button::new();
+        rec_button.add_css_class("rec-key");
+        rec_button.set_child(Some(&rec_label));
+        rec_button.set_tooltip_text(Some("Começar a gravar"));
+        rec_button.set_valign(gtk::Align::Center);
+        let pause_button = gtk::Button::from_icon_name("media-playback-pause-symbolic");
+        pause_button.add_css_class("key");
+        pause_button.add_css_class("pause-key");
+        pause_button.set_tooltip_text(Some("Pausar"));
+        pause_button.set_action_name(Some("app.toggle-pause"));
+        pause_button.set_valign(gtk::Align::Center);
+        let pause_reveal = gtk::Revealer::builder()
+            .transition_type(gtk::RevealerTransitionType::SlideLeft)
+            .transition_duration(260)
+            .child(&pause_button)
+            .build();
+        let rec_hint = label("CTRL+SHIFT+ALT+R", &["hint"]);
+        rec_hint.set_halign(gtk::Align::Center);
+        rec_hint.set_xalign(0.5);
+        let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        buttons.set_halign(gtk::Align::Center);
+        buttons.append(&pause_reveal);
+        buttons.append(&rec_button);
+        let rec_col = gtk::Box::new(gtk::Orientation::Vertical, 10);
+        rec_col.set_valign(gtk::Align::Center);
+        rec_col.append(&buttons);
+        rec_col.append(&rec_hint);
+
+        let display = gtk::Box::new(gtk::Orientation::Horizontal, 26);
+        display.add_css_class("display");
+        display.append(&reels.area);
+        display.append(&readout);
+        display.append(&rec_col);
+
+        // ---- keys
         let modes: Vec<(Mode, gtk::ToggleButton)> = vec![
-            (Mode::Screen, mode_card("video-single-display-symbolic", "Tela inteira")),
-            (Mode::Area, mode_card("ya-area-symbolic", "Área")),
-            (Mode::Window, mode_card("focus-windows-symbolic", "Janela")),
-            (Mode::AudioOnly, mode_card("audio-x-generic-symbolic", "Só áudio")),
+            (Mode::Screen, mode_key("01", "video-single-display-symbolic", "TELA")),
+            (Mode::Area, mode_key("02", "ya-area-symbolic", "ÁREA")),
+            (Mode::Window, mode_key("03", "focus-windows-symbolic", "JANELA")),
+            (Mode::AudioOnly, mode_key("04", "audio-x-generic-symbolic", "SÓ ÁUDIO")),
         ];
-        let mode_row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        let mode_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         mode_row.set_homogeneous(true);
         for (i, (_, b)) in modes.iter().enumerate() {
             if i > 0 {
@@ -204,190 +290,85 @@ impl Studio {
             }
             mode_row.append(b);
         }
+        let sys_key = led_key("audio-speakers-symbolic", "SOM DO PC");
+        let mic_key = led_key("audio-input-microphone-symbolic", "MICROFONE");
+        let cursor_key = led_key("input-mouse-symbolic", "CURSOR");
+        let input_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        input_row.set_homogeneous(true);
+        input_row.append(&sys_key);
+        input_row.append(&mic_key);
+        input_row.append(&cursor_key);
+        let settings_key = gtk::Button::new();
+        settings_key.add_css_class("key");
+        settings_key.add_css_class("led-key");
+        settings_key.set_action_name(Some("app.preferences"));
+        {
+            let v = gtk::Box::new(gtk::Orientation::Vertical, 6);
+            let img = gtk::Image::from_icon_name("emblem-system-symbolic");
+            img.set_pixel_size(18);
+            img.set_halign(gtk::Align::Start);
+            v.append(&img);
+            let l = label("AJUSTES", &["key-label"]);
+            l.set_vexpand(true);
+            l.set_valign(gtk::Align::End);
+            v.append(&l);
+            settings_key.set_child(Some(&v));
+        }
 
-        let sys_tile = source_tile("audio-speakers-symbolic", "Som do PC");
-        let mic_tile = source_tile("audio-input-microphone-symbolic", "Microfone");
-        let cursor_tile = source_tile("input-mouse-symbolic", "Cursor");
-        let tiles = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-        tiles.append(&sys_tile.button);
-        tiles.append(&mic_tile.button);
-        tiles.append(&cursor_tile.button);
-
-        let chips = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        let chips_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        chips_row.append(&chips);
-        let adjust = gtk::Button::with_label("Ajustar");
-        adjust.add_css_class("chip-button");
-        adjust.set_action_name(Some("app.preferences"));
-        chips_row.append(&adjust);
-
-        let left = gtk::Box::new(gtk::Orientation::Vertical, 12);
-        left.set_hexpand(true);
-        left.append(&label("O QUE GRAVAR", "section-label"));
-        left.append(&mode_row);
-        let src_label = label("FONTES", "section-label");
-        src_label.set_margin_top(6);
-        left.append(&src_label);
-        left.append(&tiles);
-        chips_row.set_margin_top(6);
-        left.append(&chips_row);
-
-        let rec_button = gtk::Button::new();
-        rec_button.add_css_class("rec-button");
-        rec_button.set_tooltip_text(Some("Começar a gravar"));
-        let rec_inner = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        rec_inner.set_valign(gtk::Align::Center);
-        let rec_label = gtk::Label::new(Some("REC"));
-        rec_label.add_css_class("rec-label");
-        let rec_sub = gtk::Label::new(Some("Tela inteira"));
-        rec_sub.add_css_class("rec-sub");
-        rec_inner.append(&rec_label);
-        rec_inner.append(&rec_sub);
-        rec_button.set_child(Some(&rec_inner));
-        let ring = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        ring.add_css_class("rec-ring");
-        ring.set_halign(gtk::Align::Center);
-        ring.append(&rec_button);
-        let rec_hint = gtk::Label::new(Some("Ctrl + Shift + Alt + R"));
-        rec_hint.add_css_class("hint");
-        let right = gtk::Box::new(gtk::Orientation::Vertical, 12);
-        right.set_valign(gtk::Align::Center);
-        right.set_margin_start(12);
-        right.set_margin_end(8);
-        right.append(&ring);
-        right.append(&rec_hint);
-
-        let setup = gtk::Box::new(gtk::Orientation::Horizontal, 24);
-        setup.append(&left);
-        setup.append(&right);
-
-        // ---- hero: countdown page
-        let count_label = gtk::Label::new(Some("3"));
-        count_label.add_css_class("countdown-number");
-        let count_caption = gtk::Label::new(Some(""));
-        count_caption.add_css_class("countdown-caption");
-        let count_cancel = gtk::Button::with_label("Cancelar");
-        count_cancel.add_css_class("pill");
-        count_cancel.set_halign(gtk::Align::Center);
-        let countdown = gtk::Box::new(gtk::Orientation::Vertical, 8);
-        countdown.set_valign(gtk::Align::Center);
-        countdown.append(&count_label);
-        countdown.append(&count_caption);
-        countdown.append(&count_cancel);
-
-        // ---- hero: live page
-        let live_dot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        live_dot.add_css_class("live-dot");
-        live_dot.set_valign(gtk::Align::Center);
-        let live_pill = gtk::Label::new(Some("GRAVANDO"));
-        live_pill.add_css_class("live-pill");
-        let pill_row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-        pill_row.append(&live_dot);
-        pill_row.append(&live_pill);
-        let big_timer = label("00:00", "big-timer");
-        let live_caption = label("", "countdown-caption");
-        let live_viz = Visualizer::new(56, 460, 64);
-        live_viz.area.set_halign(gtk::Align::Start);
-        let live_left = gtk::Box::new(gtk::Orientation::Vertical, 8);
-        live_left.set_hexpand(true);
-        live_left.set_valign(gtk::Align::Center);
-        live_left.append(&pill_row);
-        live_left.append(&big_timer);
-        live_left.append(&live_caption);
-        live_left.append(&live_viz.area);
-        let live_pause = gtk::Button::from_icon_name("media-playback-pause-symbolic");
-        live_pause.add_css_class("round-control");
-        live_pause.set_tooltip_text(Some("Pausar"));
-        live_pause.set_action_name(Some("app.toggle-pause"));
-        let live_stop = gtk::Button::from_icon_name("media-playback-stop-symbolic");
-        live_stop.add_css_class("round-control");
-        live_stop.add_css_class("stop");
-        live_stop.set_tooltip_text(Some("Parar e salvar"));
-        live_stop.set_action_name(Some("app.stop"));
-        let live_buttons = gtk::Box::new(gtk::Orientation::Horizontal, 14);
-        live_buttons.set_valign(gtk::Align::Center);
-        live_buttons.append(&live_pause);
-        live_buttons.append(&live_stop);
-        let live = gtk::Box::new(gtk::Orientation::Horizontal, 24);
-        live.append(&live_left);
-        live.append(&live_buttons);
-
-        // ---- hero: saving page
-        let spinner = adw::Spinner::new();
-        spinner.set_size_request(48, 48);
-        let saving = gtk::Box::new(gtk::Orientation::Vertical, 14);
-        saving.set_valign(gtk::Align::Center);
-        saving.append(&spinner);
-        let saving_label = gtk::Label::new(Some("Salvando a gravação…"));
-        saving_label.add_css_class("countdown-caption");
-        saving.append(&saving_label);
-
-        let hero = gtk::Stack::new();
-        hero.set_transition_type(gtk::StackTransitionType::SlideUpDown);
-        hero.set_transition_duration(380);
-        hero.set_vhomogeneous(true);
-        hero.add_named(&setup, Some("setup"));
-        hero.add_named(&countdown, Some("countdown"));
-        hero.add_named(&live, Some("live"));
-        hero.add_named(&saving, Some("saving"));
-        let hero_card = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        hero_card.add_css_class("studio-card");
-        hero.set_margin_top(20);
-        hero.set_margin_bottom(20);
-        hero.set_margin_start(24);
-        hero.set_margin_end(24);
-        hero_card.append(&hero);
+        let mode_section = section("MODO", &mode_row);
+        mode_section.set_hexpand(true);
+        let input_section = section("ENTRADAS", &input_row);
+        input_section.set_hexpand(true);
+        let set_section = section("", &settings_key);
+        let keys = gtk::Box::new(gtk::Orientation::Horizontal, 22);
+        // Keys keep their natural height; the library takes the spare room.
+        keys.set_vexpand(false);
+        keys.append(&mode_section);
+        keys.append(&input_section);
+        keys.append(&set_section);
 
         // ---- library
-        let tab_videos = gtk::ToggleButton::with_label("Vídeos");
-        let tab_audios = gtk::ToggleButton::with_label("Áudios");
+        let tab_videos = gtk::ToggleButton::with_label("VÍDEO");
+        let tab_audios = gtk::ToggleButton::with_label("ÁUDIO");
+        for t in [&tab_videos, &tab_audios] {
+            t.add_css_class("key");
+            t.add_css_class("tab-key");
+        }
         tab_audios.set_group(Some(&tab_videos));
         tab_videos.set_active(true);
-        let tabs = gtk::Box::new(gtk::Orientation::Horizontal, 2);
-        tabs.add_css_class("tab-switch");
-        tabs.append(&tab_videos);
-        tabs.append(&tab_audios);
-
-        let lib_title = label("MINHAS GRAVAÇÕES", "section-label");
+        let lib_title = label("GRAVAÇÕES", &["section-title"]);
         lib_title.set_valign(gtk::Align::Center);
         let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         spacer.set_hexpand(true);
         let folder_btn = gtk::Button::from_icon_name("folder-open-symbolic");
-        folder_btn.add_css_class("flat");
+        folder_btn.add_css_class("icon-key");
         folder_btn.set_tooltip_text(Some("Abrir pasta"));
         folder_btn.set_action_name(Some("app.open-folder"));
         let refresh_btn = gtk::Button::from_icon_name("view-refresh-symbolic");
-        refresh_btn.add_css_class("flat");
+        refresh_btn.add_css_class("icon-key");
         refresh_btn.set_tooltip_text(Some("Atualizar"));
-        let lib_header = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        lib_header.set_margin_top(16);
-        lib_header.set_margin_start(20);
-        lib_header.set_margin_end(14);
-        lib_header.set_margin_bottom(8);
+        let lib_header = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         lib_header.append(&lib_title);
-        lib_header.append(&tabs);
         lib_header.append(&spacer);
+        lib_header.append(&tab_videos);
+        lib_header.append(&tab_audios);
         lib_header.append(&folder_btn);
         lib_header.append(&refresh_btn);
 
-        let make_list = |icon: &str, text: &str| {
+        let make_list = |text: &str| {
             let list = gtk::ListBox::new();
-            list.add_css_class("library-list");
+            list.add_css_class("tape-list");
             list.set_selection_mode(gtk::SelectionMode::None);
-            list.set_activate_on_single_click(false);
-            let empty = gtk::Box::new(gtk::Orientation::Vertical, 10);
+            let empty = gtk::Box::new(gtk::Orientation::Vertical, 6);
             empty.set_valign(gtk::Align::Center);
-            empty.set_margin_top(36);
-            empty.set_margin_bottom(36);
-            let img = gtk::Image::from_icon_name(icon);
-            img.add_css_class("empty-icon");
-            empty.append(&img);
-            let t = gtk::Label::new(Some(text));
-            t.add_css_class("empty-title");
-            empty.append(&t);
-            let s = gtk::Label::new(Some("Aperte REC para fazer a primeira"));
-            s.add_css_class("hint");
-            empty.append(&s);
+            empty.set_margin_top(40);
+            empty.set_margin_bottom(40);
+            let e1 = gtk::Label::new(Some(text));
+            e1.add_css_class("empty-title");
+            let e2 = gtk::Label::new(Some("APERTE REC PARA COMEÇAR"));
+            e2.add_css_class("hint");
+            empty.append(&e1);
+            empty.append(&e2);
             list.set_placeholder(Some(&empty));
             let scroll = gtk::ScrolledWindow::builder()
                 .hscrollbar_policy(gtk::PolicyType::Never)
@@ -396,29 +377,27 @@ impl Studio {
                 .build();
             (list, scroll)
         };
-        let (video_list, video_scroll) = make_list("camera-video-symbolic", "Nenhum vídeo ainda");
-        let (audio_list, audio_scroll) = make_list("audio-x-generic-symbolic", "Nenhum áudio ainda");
-
+        let (video_list, video_scroll) = make_list("NENHUM VÍDEO AINDA");
+        let (audio_list, audio_scroll) = make_list("NENHUM ÁUDIO AINDA");
         let lib_stack = gtk::Stack::new();
-        lib_stack.set_transition_type(gtk::StackTransitionType::SlideLeftRight);
-        lib_stack.set_transition_duration(300);
+        lib_stack.set_transition_type(gtk::StackTransitionType::Crossfade);
+        lib_stack.set_transition_duration(220);
         lib_stack.add_named(&video_scroll, Some("videos"));
         lib_stack.add_named(&audio_scroll, Some("audios"));
-        lib_stack.set_margin_bottom(8);
+        let lib_panel = gtk::Box::new(gtk::Orientation::Vertical, 10);
+        lib_panel.add_css_class("panel");
+        lib_panel.set_vexpand(true);
+        lib_panel.append(&lib_header);
+        lib_panel.append(&lib_stack);
 
-        let lib_card = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        lib_card.add_css_class("studio-card");
-        lib_card.set_vexpand(true);
-        lib_card.append(&lib_header);
-        lib_card.append(&lib_stack);
-
-        let body = gtk::Box::new(gtk::Orientation::Vertical, 16);
-        body.set_margin_start(22);
-        body.set_margin_end(22);
-        body.set_margin_bottom(22);
+        let body = gtk::Box::new(gtk::Orientation::Vertical, 18);
+        body.set_margin_start(20);
+        body.set_margin_end(20);
+        body.set_margin_bottom(18);
         body.set_margin_top(4);
-        body.append(&hero_card);
-        body.append(&lib_card);
+        body.append(&display);
+        body.append(&keys);
+        body.append(&lib_panel);
 
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&body));
@@ -434,23 +413,21 @@ impl Studio {
             settings,
             window,
             toasts,
-            hero,
             modes,
-            sys_tile,
-            mic_tile,
-            cursor_tile,
-            chips,
+            sys_key,
+            mic_key,
+            cursor_key,
+            status,
+            status_led,
+            timecode: timecode_label,
+            info,
+            reels,
+            viz,
             rec_button,
-            rec_sub,
+            rec_label,
             rec_hint,
-            count_label,
-            count_caption,
-            live_pill,
-            live_dot,
-            big_timer,
-            live_caption,
-            live_pause,
-            live_viz,
+            pause_reveal,
+            pause_button,
             tab_videos,
             tab_audios,
             lib_stack,
@@ -460,7 +437,6 @@ impl Studio {
             phase: Cell::new(Phase::Idle),
             active: RefCell::new(None),
             countdown_cancelled: Cell::new(false),
-            countdown_tick: Cell::new(false),
             meta_cache: RefCell::new(HashMap::new()),
             rows: RefCell::new(HashMap::new()),
             folder_monitor: RefCell::new(None),
@@ -471,14 +447,14 @@ impl Studio {
         }));
 
         studio.load_settings_into_ui();
-        studio.connect_signals(&count_cancel, &refresh_btn);
+        studio.connect_signals(&refresh_btn);
         studio.install_actions();
         studio.watch_folder();
         studio.refresh_library();
         studio
     }
 
-    fn connect_signals(&self, count_cancel: &gtk::Button, refresh_btn: &gtk::Button) {
+    fn connect_signals(&self, refresh_btn: &gtk::Button) {
         for (mode, button) in &self.modes {
             let s = self.clone();
             let mode = *mode;
@@ -489,9 +465,9 @@ impl Studio {
                 }
             });
         }
-        for (tile, which) in [(&self.sys_tile, 0), (&self.mic_tile, 1), (&self.cursor_tile, 2)] {
+        for (key, which) in [(&self.sys_key, 0), (&self.mic_key, 1), (&self.cursor_key, 2)] {
             let s = self.clone();
-            tile.button.connect_toggled(move |b| {
+            key.connect_toggled(move |b| {
                 {
                     let mut st = s.settings.borrow_mut();
                     match which {
@@ -506,10 +482,6 @@ impl Studio {
         {
             let s = self.clone();
             self.rec_button.connect_clicked(move |_| s.toggle_record());
-        }
-        {
-            let s = self.clone();
-            count_cancel.connect_clicked(move |_| s.countdown_cancelled.set(true));
         }
         {
             let s = self.clone();
@@ -529,13 +501,6 @@ impl Studio {
                 if b.is_active() {
                     s.lib_stack.set_visible_child_name("audios");
                 }
-            });
-        }
-        for list in [&self.video_list, &self.audio_list] {
-            let s = self.clone();
-            list.connect_row_activated(move |_, row| {
-                let path = PathBuf::from(row.widget_name().as_str());
-                s.play(&path);
             });
         }
         {
@@ -614,9 +579,9 @@ impl Studio {
         for (mode, b) in &self.modes {
             b.set_active(*mode == st.mode);
         }
-        self.sys_tile.button.set_active(st.system_audio);
-        self.mic_tile.button.set_active(st.microphone);
-        self.cursor_tile.button.set_active(st.show_cursor);
+        self.sys_key.set_active(st.system_audio);
+        self.mic_key.set_active(st.microphone);
+        self.cursor_key.set_active(st.show_cursor);
         self.update_setup_view();
     }
 
@@ -625,49 +590,42 @@ impl Studio {
         self.update_setup_view();
     }
 
+    fn setup_info(st: &Settings) -> String {
+        let mut parts: Vec<String> = vec![mode_name(st.mode).to_uppercase()];
+        if st.mode.records_video() {
+            parts.push(st.video_format.extension().to_uppercase());
+            parts.push(st.quality.short().to_uppercase());
+            parts.push(format!("{} FPS", st.framerate));
+        } else {
+            parts.push(st.audio_format.extension().to_uppercase());
+        }
+        let src = match (st.system_audio, st.microphone) {
+            (true, true) => "PC + MIC",
+            (true, false) => "SOM DO PC",
+            (false, true) => "MIC",
+            (false, false) => "SEM SOM",
+        };
+        parts.push(src.into());
+        if st.delay_seconds > 0 {
+            parts.push(format!("CONTAGEM {} S", st.delay_seconds));
+        }
+        parts.join(" · ")
+    }
+
     fn update_setup_view(&self) {
         let st = self.settings.borrow().clone();
-        for tile in [&self.sys_tile, &self.mic_tile, &self.cursor_tile] {
-            tile.state
-                .set_label(if tile.button.is_active() { "LIGADO" } else { "DESLIGADO" });
+        self.cursor_key.set_sensitive(st.mode.records_video());
+        if self.phase.get() == Phase::Idle {
+            self.info.set_label(&Self::setup_info(&st));
         }
-        self.cursor_tile.button.set_sensitive(st.mode.records_video());
-        self.rec_sub.set_label(mode_name(st.mode));
-
-        while let Some(child) = self.chips.first_child() {
-            self.chips.remove(&child);
+        let blocked = st.mode == Mode::AudioOnly && !st.system_audio && !st.microphone;
+        if self.phase.get() == Phase::Idle {
+            self.rec_button.set_sensitive(!blocked);
         }
-        let mut chips: Vec<String> = Vec::new();
-        if st.mode.records_video() {
-            chips.push(st.video_format.label().into());
-            chips.push(st.quality.short().into());
-            chips.push(format!("{} fps", st.framerate));
-        } else {
-            chips.push(st.audio_format.label().into());
-        }
-        chips.push(if st.delay_seconds == 0 {
-            "Sem contagem".into()
-        } else {
-            format!("Contagem de {} s", st.delay_seconds)
-        });
-        let folder = st.folder();
-        chips.push(format!(
-            "Salva em {}",
-            folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
-        ));
-        for c in chips {
-            let l = gtk::Label::new(Some(&c));
-            l.add_css_class("chip");
-            self.chips.append(&l);
-        }
-
-        let no_audio = !st.system_audio && !st.microphone;
-        let blocked = st.mode == Mode::AudioOnly && no_audio;
-        self.rec_button.set_sensitive(!blocked);
         self.rec_hint.set_label(if blocked {
-            "Ligue o som do PC ou o microfone"
+            "LIGUE O SOM DO PC OU O MIC"
         } else {
-            "Ctrl + Shift + Alt + R"
+            "CTRL+SHIFT+ALT+R"
         });
     }
 
@@ -688,15 +646,37 @@ impl Studio {
 
     fn set_phase(&self, phase: Phase) {
         self.phase.set(phase);
-        let page = match phase {
-            Phase::Idle | Phase::Preparing => "setup",
-            Phase::Countdown => "countdown",
-            Phase::Recording => "live",
-            Phase::Saving => "saving",
+        let (status, rec, live) = match phase {
+            Phase::Idle => ("PRONTO", "REC", false),
+            Phase::Preparing => ("PREPARANDO", "REC", false),
+            Phase::Countdown => ("CONTAGEM", "PARAR", false),
+            Phase::Recording => ("GRAVANDO", "STOP", true),
+            Phase::Saving => ("SALVANDO", "STOP", false),
         };
-        self.hero.set_visible_child_name(page);
-        self.rec_button.set_sensitive(phase == Phase::Idle);
+        self.status.set_label(status);
+        self.rec_label.set_label(rec);
+        self.pause_reveal.set_reveal_child(phase == Phase::Recording);
+        for w in [self.status_led.upcast_ref::<gtk::Widget>(), self.timecode.upcast_ref()] {
+            if live {
+                w.add_css_class("live");
+            } else {
+                w.remove_css_class("live");
+                w.remove_css_class("paused");
+            }
+        }
+        if live {
+            self.rec_button.add_css_class("recording");
+        } else {
+            self.rec_button.remove_css_class("recording");
+        }
+        self.reels.set_running(live);
+        self.rec_button.set_sensitive(matches!(phase, Phase::Idle | Phase::Countdown | Phase::Recording));
+        for (_, b) in &self.modes {
+            b.set_sensitive(phase == Phase::Idle);
+        }
         if phase == Phase::Idle {
+            self.timecode.set_label("00:00:00");
+            self.viz.clear();
             self.update_setup_view();
         }
     }
@@ -834,20 +814,25 @@ impl Studio {
 
         self.active.replace(Some(Active { recorder, portal, mode: st.mode, monitor }));
         self.hold.replace(Some(self.app.hold()));
-        self.live_caption.set_label(&match st.mode {
+        self.info.set_label(&match st.mode {
             Mode::AudioOnly => {
                 let src = match (st.system_audio, st.microphone) {
                     (true, true) => "som do PC + microfone",
                     (true, false) => "som do PC",
                     _ => "microfone",
                 };
-                format!("Gravando só áudio · {src} · {}", st.audio_format.label())
+                format!("SÓ ÁUDIO · {} · {}", src.to_uppercase(), st.audio_format.label().to_uppercase())
             }
-            m => format!("{} · {} · {}", mode_name(m), st.quality.short(), st.video_format.label()),
+            m => format!(
+                "{} · {} · {}",
+                mode_name(m).to_uppercase(),
+                st.quality.short().to_uppercase(),
+                st.video_format.label().to_uppercase()
+            ),
         });
         self.set_phase(Phase::Recording);
         self.controls.reset();
-        self.live_viz.clear();
+        self.viz.clear();
         self.start_ticker();
 
         // Floating control: shown when it can't end up in the video. On a
@@ -860,25 +845,27 @@ impl Studio {
 
     async fn countdown(&self, seconds: u32, mode: Mode) -> bool {
         self.countdown_cancelled.set(false);
-        self.count_caption.set_label(if mode.records_video() {
-            "A janela some quando a gravação começar"
-        } else {
-            "Preparando a gravação de áudio"
-        });
         self.set_phase(Phase::Countdown);
+        self.info.set_label(if mode.records_video() {
+            "A JANELA SOME QUANDO A GRAVAÇÃO COMEÇAR"
+        } else {
+            "PREPARANDO A GRAVAÇÃO DE ÁUDIO"
+        });
         for n in (1..=seconds).rev() {
-            self.count_label.set_label(&n.to_string());
-            let a = self.countdown_tick.get();
-            self.countdown_tick.set(!a);
-            self.count_label.remove_css_class(if a { "tick-a" } else { "tick-b" });
-            self.count_label.add_css_class(if a { "tick-b" } else { "tick-a" });
+            self.timecode.set_label(&format!("-00:00:{n:02}"));
+            let target = adw::PropertyAnimationTarget::new(&self.timecode, "opacity");
+            let anim = adw::TimedAnimation::new(&self.timecode, 0.15, 1.0, 420, target);
+            anim.set_easing(adw::Easing::EaseOutCubic);
+            anim.play();
             for _ in 0..10 {
                 glib::timeout_future(Duration::from_millis(100)).await;
                 if self.countdown_cancelled.get() {
+                    self.timecode.set_opacity(1.0);
                     return false;
                 }
             }
         }
+        self.timecode.set_opacity(1.0);
         true
     }
 
@@ -962,22 +949,24 @@ impl Studio {
         let elapsed = a.recorder.elapsed();
         let paused = a.recorder.state() == RecState::Paused;
         let level = a.recorder.level();
-        self.big_timer.set_label(&library::format_duration(elapsed));
+        self.timecode.set_label(&timecode(elapsed));
         self.controls.update(elapsed, level, paused);
         if paused {
-            self.live_pill.set_label("PAUSADO");
-            self.live_pill.add_css_class("paused");
-            self.live_dot.add_css_class("paused");
-            self.live_pause.set_icon_name("media-playback-start-symbolic");
-            self.live_pause.set_tooltip_text(Some("Continuar"));
-            self.live_viz.push(0.0);
+            self.status.set_label("PAUSA");
+            self.status_led.add_css_class("paused");
+            self.timecode.add_css_class("paused");
+            self.pause_button.set_icon_name("media-playback-start-symbolic");
+            self.pause_button.set_tooltip_text(Some("Continuar"));
+            self.reels.set_running(false);
+            self.viz.push(0.0);
         } else {
-            self.live_pill.set_label("GRAVANDO");
-            self.live_pill.remove_css_class("paused");
-            self.live_dot.remove_css_class("paused");
-            self.live_pause.set_icon_name("media-playback-pause-symbolic");
-            self.live_pause.set_tooltip_text(Some("Pausar"));
-            self.live_viz.push(level);
+            self.status.set_label("GRAVANDO");
+            self.status_led.remove_css_class("paused");
+            self.timecode.remove_css_class("paused");
+            self.pause_button.set_icon_name("media-playback-pause-symbolic");
+            self.pause_button.set_tooltip_text(Some("Pausar"));
+            self.reels.set_running(true);
+            self.viz.push(level);
         }
     }
 
@@ -1068,7 +1057,11 @@ impl Studio {
             if meta.is_none() {
                 missing.push(item.clone());
             }
-            let row = self.build_row(&item, meta.as_ref());
+            let index = match item.kind {
+                Kind::Video => nv + 1,
+                Kind::Audio => na + 1,
+            };
+            let row = self.build_row(&item, meta.as_ref(), index);
             match item.kind {
                 Kind::Video => {
                     nv += 1;
@@ -1080,8 +1073,8 @@ impl Studio {
                 }
             }
         }
-        self.tab_videos.set_label(&format!("Vídeos  {nv}"));
-        self.tab_audios.set_label(&format!("Áudios  {na}"));
+        self.tab_videos.set_label(&format!("VÍDEO {nv:02}"));
+        self.tab_audios.set_label(&format!("ÁUDIO {na:02}"));
 
         if !missing.is_empty() {
             let (tx, rx) = async_channel::unbounded::<(PathBuf, Meta)>();
@@ -1103,48 +1096,43 @@ impl Studio {
         }
     }
 
+    fn row_meta(item: &Item, duration: Option<Duration>) -> String {
+        let d = duration.map(library::format_duration).unwrap_or_else(|| "--:--".into());
+        format!("{d}   {}   {}", library::format_size(item.size), library::format_date(item.modified))
+    }
+
     fn apply_meta(&self, path: &Path, meta: &Meta) {
         let rows = self.rows.borrow();
         let Some(r) = rows.get(path) else { return };
-        if let Some(d) = meta.duration {
-            r.badge.set_label(&library::format_duration(d));
-            r.badge.set_visible(true);
-        }
-        r.meta.set_label(&library::format_size(r.item.size));
+        r.meta.set_label(&Self::row_meta(&r.item, meta.duration));
         if let Some(t) = &meta.thumbnail {
             r.thumb.set_filename(Some(t));
             r.thumb.set_visible(true);
         }
     }
 
-    fn build_row(&self, item: &Item, meta: Option<&Meta>) -> gtk::ListBoxRow {
+    fn build_row(&self, item: &Item, meta: Option<&Meta>, index: usize) -> gtk::ListBoxRow {
+        let num = label(&format!("{index:02}"), &["row-num"]);
+        num.set_valign(gtk::Align::Center);
+
         let thumb = gtk::Picture::new();
         thumb.set_content_fit(gtk::ContentFit::Cover);
-        thumb.set_size_request(128, 72);
         thumb.set_can_shrink(true);
         thumb.set_visible(false);
         let icon = gtk::Image::from_icon_name(match item.kind {
             Kind::Video => "camera-video-symbolic",
             Kind::Audio => "audio-x-generic-symbolic",
         });
-        icon.set_halign(gtk::Align::Center);
-        icon.set_valign(gtk::Align::Center);
-        let badge = gtk::Label::new(None);
-        badge.add_css_class("duration-badge");
-        badge.set_halign(gtk::Align::End);
-        badge.set_valign(gtk::Align::End);
-        badge.set_visible(false);
-
-        let base = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        base.set_size_request(128, 72);
-        base.append(&icon);
+        icon.set_pixel_size(18);
         icon.set_vexpand(true);
+        let base = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        base.set_size_request(96, 54);
+        base.append(&icon);
         let overlay = gtk::Overlay::new();
         overlay.set_child(Some(&base));
         overlay.add_overlay(&thumb);
-        overlay.add_overlay(&badge);
         let frame = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        frame.add_css_class("thumb-frame");
+        frame.add_css_class("thumb");
         if item.kind == Kind::Audio {
             frame.add_css_class("audio");
         }
@@ -1152,69 +1140,54 @@ impl Studio {
         frame.set_valign(gtk::Align::Center);
         frame.append(&overlay);
 
-        let title = label(&item.name, "row-title");
+        let title = label(&item.name, &["row-title"]);
         title.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-        let sub = label(&library::format_date(item.modified), "row-sub");
-        let texts = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        let meta_label = label(&Self::row_meta(item, None), &["row-meta"]);
+        let texts = gtk::Box::new(gtk::Orientation::Vertical, 5);
         texts.set_valign(gtk::Align::Center);
         texts.set_hexpand(true);
         texts.append(&title);
-        texts.append(&sub);
+        texts.append(&meta_label);
 
-        let meta_label = gtk::Label::new(Some(&library::format_size(item.size)));
-        meta_label.add_css_class("row-meta");
-        meta_label.set_valign(gtk::Align::Center);
-
-        let actions = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        let actions = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         actions.add_css_class("row-actions");
         actions.set_valign(gtk::Align::Center);
         let mk = |icon: &str, tip: &str| {
             let b = gtk::Button::from_icon_name(icon);
-            b.add_css_class("flat");
+            b.add_css_class("icon-key");
             b.set_tooltip_text(Some(tip));
             actions.append(&b);
             b
         };
         let play = mk("media-playback-start-symbolic", "Reproduzir");
+        play.add_css_class("play");
         let show = mk("folder-open-symbolic", "Mostrar na pasta");
         let rename = mk("document-edit-symbolic", "Renomear");
         let delete = mk("user-trash-symbolic", "Mover para a lixeira");
-        delete.add_css_class("danger");
 
         let path = item.path.clone();
-        {
+        for (button, what) in [(&play, 0), (&show, 1), (&rename, 2), (&delete, 3)] {
             let s = self.clone();
             let p = path.clone();
-            play.connect_clicked(move |_| s.play(&p));
-        }
-        {
-            let s = self.clone();
-            let p = path.clone();
-            show.connect_clicked(move |_| s.show_in_folder(&p));
-        }
-        {
-            let s = self.clone();
-            let p = path.clone();
-            rename.connect_clicked(move |_| s.rename(&p));
-        }
-        {
-            let s = self.clone();
-            let p = path.clone();
-            delete.connect_clicked(move |_| s.trash(&p));
+            button.connect_clicked(move |_| match what {
+                0 => s.play(&p),
+                1 => s.show_in_folder(&p),
+                2 => s.rename(&p),
+                _ => s.trash(&p),
+            });
         }
 
-        let row_box = gtk::Box::new(gtk::Orientation::Horizontal, 14);
-        row_box.add_css_class("rec-row");
+        let row_box = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+        row_box.add_css_class("tape-row");
+        row_box.append(&num);
         row_box.append(&frame);
         row_box.append(&texts);
-        row_box.append(&meta_label);
         row_box.append(&actions);
-
         let row = gtk::ListBoxRow::new();
+        row.set_activatable(false);
         row.set_child(Some(&row_box));
-        row.set_widget_name(&path.to_string_lossy());
 
-        let widgets = RowWidgets { thumb, badge, meta: meta_label, item: item.clone() };
+        let widgets = RowWidgets { thumb, meta: meta_label, item: item.clone() };
         self.rows.borrow_mut().insert(path.clone(), widgets);
         if let Some(m) = meta {
             self.apply_meta(&path, m);
@@ -1330,19 +1303,17 @@ impl Studio {
     pub fn preview_phase(&self, page: &str) {
         match page {
             "live" => {
-                self.live_caption.set_label("Gravando só áudio · som do PC + microfone · MP3");
-                self.big_timer.set_label("02:17");
-                for i in 0..56 {
+                self.set_phase(Phase::Recording);
+                self.info.set_label("SÓ ÁUDIO · PC + MIC · MP3");
+                self.timecode.set_label("00:02:17");
+                for i in 0..64 {
                     let v = ((i as f32 * 0.55).sin().abs() * 0.5 + 0.1) * (0.6 + (i % 5) as f32 * 0.1);
-                    self.live_viz.push(v);
+                    self.viz.push(v);
                 }
-                self.hero.set_transition_duration(0);
-                self.hero.set_visible_child_name("live");
             }
             "countdown" => {
-                self.count_caption.set_label("A janela some quando a gravação começar");
-                self.hero.set_transition_duration(0);
-                self.hero.set_visible_child_name("countdown");
+                self.set_phase(Phase::Countdown);
+                self.timecode.set_label("-00:00:03");
             }
             _ => {}
         }

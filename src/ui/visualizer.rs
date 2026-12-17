@@ -13,26 +13,22 @@ pub struct Visualizer {
 impl Visualizer {
     pub fn new(bars: usize, width: i32, height: i32) -> Self {
         let area = gtk::DrawingArea::new();
+        area.add_css_class("visualizer");
         area.set_content_width(width);
         area.set_content_height(height);
         let levels = Rc::new(RefCell::new(VecDeque::from(vec![0.0f32; bars])));
 
         let lv = levels.clone();
-        area.set_draw_func(move |_, cr, w, h| {
+        area.set_draw_func(move |widget, cr, w, h| {
+            let color = widget.color();
             let levels = lv.borrow();
             let n = levels.len().max(1) as f64;
             let (w, h) = (w as f64, h as f64);
             let slot = w / n;
             let bar = (slot * 0.58).max(2.0);
             let radius = bar / 2.0;
+            let (r, g, b) = (color.red() as f64, color.green() as f64, color.blue() as f64);
             for (i, level) in levels.iter().enumerate() {
-                let t = i as f64 / (n - 1.0).max(1.0);
-                // violet -> pink across the bars
-                let (r, g, b) = (
-                    0.49 + (1.0 - 0.49) * t,
-                    0.36 + (0.23 - 0.36) * t,
-                    1.0 + (0.36 - 1.0) * t,
-                );
                 let v = (*level as f64).sqrt().clamp(0.0, 1.0);
                 let bh = (v * (h - 2.0)).max(bar.min(4.0));
                 let x = i as f64 * slot + (slot - bar) / 2.0;

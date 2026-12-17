@@ -4,7 +4,7 @@
   YA Screen Recorder
 </h1>
 
-<p align="center"><strong>Gravador de tela e de áudio para o GNOME, com um painel escuro no estilo estúdio.</strong></p>
+<p align="center"><strong>Gravador de tela e de áudio para o GNOME, com cara de deck de fita: display preto, carretéis girando, teclas com LED e um laranja-sinal.</strong></p>
 
 <p align="center"><img alt="Painel do YA Screen Recorder" src="docs/dashboard.png" width="760"/></p>
 
@@ -19,6 +19,8 @@
   ícone do dock); arraste para outro monitor e ela fica lá.
 - **Minhas gravações:** lista de vídeos e áudios com miniatura, duração e tamanho; tocar, mostrar
   na pasta, renomear e mandar para a lixeira.
+- **Qualidade da imagem:** Full HD (1080p), HD (720p) ou SD (480p). Telas menores que a opção
+  ficam no tamanho original.
 - **Contagem animada** antes de começar, pausa sem buraco no arquivo, e o vídeo sai em MP4
   (H.264), WebM (VP8) ou Matroska.
 
@@ -67,7 +69,7 @@ Sem abrir a janela:
 ```sh
 cargo build
 ./target/debug/ya-screen-recorder --selftest-audio /tmp/a.mp3 4 both --pause
-./target/debug/ya-screen-recorder --selftest-video /tmp/v.mp4 3 --area
+./target/debug/ya-screen-recorder --selftest-video /tmp/v.mp4 3 --area --height 720
 ./target/debug/ya-screen-recorder --analyze /tmp/a.mp3
 ```
 

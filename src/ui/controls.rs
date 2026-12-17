@@ -34,6 +34,7 @@ impl ControlBar {
 
         let timer = gtk::Label::new(Some("00:00"));
         timer.add_css_class("control-timer");
+        timer.add_css_class("numeric");
         timer.set_width_chars(5);
 
         let viz = Visualizer::new(14, 74, 26);
@@ -41,7 +42,7 @@ impl ControlBar {
 
         let pause = icon_button("media-playback-pause-symbolic", "Pausar", "app.toggle-pause");
         let stop = icon_button("media-playback-stop-symbolic", "Parar e salvar", "app.stop");
-        stop.add_css_class("stop");
+        stop.add_css_class("destructive-action");
         let hide = icon_button("view-conceal-symbolic", "Esconder", "app.hide-controls");
         hide.add_css_class("flat");
 
@@ -87,5 +88,6 @@ fn icon_button(icon: &str, tooltip: &str, action: &str) -> gtk::Button {
     b.set_tooltip_text(Some(tooltip));
     b.set_action_name(Some(action));
     b.set_valign(gtk::Align::Center);
+    b.add_css_class("circular");
     b
 }
