@@ -12,7 +12,7 @@ use gtk::{gdk, gio, glib, gsk};
 
 use ui::studio::Studio;
 
-pub const APP_ID: &str = "io.ya.ScreenRecorder";
+pub const APP_ID: &str = "io.github.yvenscivel.Fitavox";
 
 fn main() -> glib::ExitCode {
     let args: Vec<String> = std::env::args().collect();
@@ -21,9 +21,9 @@ fn main() -> glib::ExitCode {
     }
     gst::init().expect("GStreamer could not start");
 
-    // YA_SNAPSHOT=out.png [YA_SNAPSHOT_PAGE=live|countdown|controls] renders
+    // FITAVOX_SNAPSHOT=out.png [FITAVOX_SNAPSHOT_PAGE=live|countdown|controls] renders
     // the window to a PNG and quits (used to check the layout).
-    let snapshot = std::env::var("YA_SNAPSHOT").ok();
+    let snapshot = std::env::var("FITAVOX_SNAPSHOT").ok();
     let mut flags = gio::ApplicationFlags::empty();
     if snapshot.is_some() {
         flags |= gio::ApplicationFlags::NON_UNIQUE;
@@ -73,7 +73,7 @@ fn main() -> glib::ExitCode {
 }
 
 fn take_snapshot(s: &Studio, out: String) {
-    let page = std::env::var("YA_SNAPSHOT_PAGE").unwrap_or_default();
+    let page = std::env::var("FITAVOX_SNAPSHOT_PAGE").unwrap_or_default();
     let target: gtk::Widget = if page == "controls" {
         s.controls().window.present();
         s.controls().update(Duration::from_secs(83), 0.4, false);

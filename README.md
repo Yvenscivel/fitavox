@@ -1,19 +1,21 @@
 <h1 align="center">
-  <img alt="" src="data/icons/hicolor/scalable/apps/io.ya.ScreenRecorder.svg" width="128" height="128"/>
+  <img alt="" src="data/icons/hicolor/256x256/apps/io.github.yvenscivel.Fitavox.png" width="160" height="160"/>
   <br>
-  YA Screen Recorder
+  Fitavox
 </h1>
 
 <p align="center"><strong>Gravador de tela e de áudio para o GNOME, com cara de deck de fita: display preto, carretéis girando, teclas com LED e um laranja-sinal.</strong></p>
 
-<p align="center"><img alt="Painel do YA Screen Recorder" src="docs/dashboard.png" width="760"/></p>
+<p align="center"><img alt="Painel do Fitavox" src="docs/dashboard.png" width="760"/></p>
 
 ## O que ele faz
 
 - **Quatro modos:** tela inteira, uma área que você desenha em cima de uma foto da sua tela, uma
   janela, ou **só áudio**, sem vídeo.
-- **Fontes de som:** som do computador, microfone, ou os dois juntos. No modo só áudio, grava em
-  MP3, Ogg Opus ou WAV.
+- **Fontes de som:** som do computador, microfone, ou os dois juntos, e dá para ligar ou desligar
+  cada um no meio da gravação. No modo só áudio, grava em MP3, Ogg Opus ou WAV.
+- **A janela fica com você:** em Área e Janela o Fitavox continua aberto durante a gravação (deixe
+  ele fora da área). Em Tela inteira ele se esconde, a não ser que você desligue isso nos Ajustes.
 - **Controle flutuante:** uma pílula pequena com o tempo, o nível do som, pausar, parar e
   esconder. Ela fica fora do vídeo: aparece sozinha quando não pode ser gravada (só áudio ou
   gravando uma janela). Gravando a tela, ela começa escondida; o atalho ou o ícone do dock mostra e
@@ -57,8 +59,8 @@ sudo apt install rustc cargo libgtk-4-dev libadwaita-1-dev libgstreamer1.0-dev \
 Compilar e instalar para o seu usuário (em `~/.local`, sem sudo):
 
 ```sh
-git clone https://github.com/Yvenscivel/ya-screen-recorder.git
-cd ya-screen-recorder
+git clone https://github.com/Yvenscivel/fitavox.git
+cd fitavox
 sh install.sh
 ```
 
@@ -70,10 +72,10 @@ Sem abrir a janela:
 
 ```sh
 cargo build
-./target/debug/ya-screen-recorder --selftest-audio /tmp/a.mp3 4 both --pause
-./target/debug/ya-screen-recorder --selftest-video /tmp/v.mp4 3 --area --height 720
-./target/debug/ya-screen-recorder --selftest-grab /tmp/frame.png
-./target/debug/ya-screen-recorder --analyze /tmp/a.mp3
+./target/debug/fitavox --selftest-audio /tmp/a.mp3 4 both --pause
+./target/debug/fitavox --selftest-video /tmp/v.mp4 3 --area --height 720
+./target/debug/fitavox --selftest-grab /tmp/frame.png
+./target/debug/fitavox --analyze /tmp/a.mp3
 ```
 
 ## Licença

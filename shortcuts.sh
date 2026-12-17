@@ -1,5 +1,5 @@
 #!/bin/sh
-# Adds the GNOME keyboard shortcuts of YA Screen Recorder, keeping any
+# Adds the GNOME keyboard shortcuts of Fitavox, keeping any
 # other custom shortcut that is already there.
 set -e
 SCHEMA=org.gnome.settings-daemon.plugins.media-keys
@@ -16,18 +16,20 @@ add() { # id name binding action
   key="$SCHEMA.custom-keybinding:$path"
   gsettings set "$key" name "$2"
   gsettings set "$key" binding "$3"
-  gsettings set "$key" command "gapplication action io.ya.ScreenRecorder $4"
+  gsettings set "$key" command "gapplication action io.github.yvenscivel.Fitavox $4"
 }
 
-add ya-record "YA Screen Recorder: abrir ou parar" "<Ctrl><Shift><Alt>r" open-or-stop
-add ya-controls "YA Screen Recorder: mostrar controle" "<Ctrl><Shift><Alt>t" toggle-controls
-add ya-pause "YA Screen Recorder: pausar ou continuar" "<Ctrl><Shift><Alt>p" toggle-pause
+add fitavox-record "Fitavox: abrir ou parar" "<Ctrl><Shift><Alt>r" open-or-stop
+add fitavox-controls "Fitavox: mostrar controle" "<Ctrl><Shift><Alt>t" toggle-controls
+add fitavox-pause "Fitavox: pausar ou continuar" "<Ctrl><Shift><Alt>p" toggle-pause
 
-# The 1.x version used the id "kooha" for the record shortcut.
-current=$(gsettings get $SCHEMA custom-keybindings)
-case "$current" in
-  *"'$BASE/kooha/'"*)
-    gsettings reset-recursively "$SCHEMA.custom-keybinding:$BASE/kooha/" 2>/dev/null || true
-    gsettings set $SCHEMA custom-keybindings "$(echo "$current" | sed "s|'$BASE/kooha/', \?||; s|, '$BASE/kooha/'||")"
-    ;;
-esac
+# Shortcuts of the old name (YA Screen Recorder).
+for old in kooha ya-record ya-controls ya-pause; do
+  current=$(gsettings get $SCHEMA custom-keybindings)
+  case "$current" in
+    *"'$BASE/$old/'"*)
+      gsettings reset-recursively "$SCHEMA.custom-keybinding:$BASE/$old/" 2>/dev/null || true
+      gsettings set $SCHEMA custom-keybindings "$(echo "$current" | sed "s|'$BASE/$old/', \?||; s|, '$BASE/$old/'||; s|'$BASE/$old/'||")"
+      ;;
+  esac
+done

@@ -1,4 +1,4 @@
-//! User settings, stored as JSON in ~/.config/ya-screen-recorder/settings.json.
+//! User settings, stored as JSON in ~/.config/fitavox/settings.json.
 
 use std::{fs, path::PathBuf};
 
@@ -135,6 +135,8 @@ pub struct Settings {
     pub delay_seconds: u32,
     pub folder: Option<PathBuf>,
     pub ask_screen_every_time: bool,
+    /// Hide the main window while recording the full screen.
+    pub hide_window_on_screen: bool,
     pub restore_token: Option<String>,
     pub last_area: Option<AreaFraction>,
 }
@@ -153,6 +155,7 @@ impl Default for Settings {
             delay_seconds: 3,
             folder: None,
             ask_screen_every_time: true,
+            hide_window_on_screen: true,
             restore_token: None,
             last_area: None,
         }
@@ -161,12 +164,13 @@ impl Default for Settings {
 
 fn settings_path() -> PathBuf {
     gtk::glib::user_config_dir()
-        .join("ya-screen-recorder")
+        .join("fitavox")
         .join("settings.json")
 }
 
 impl Settings {
     pub fn load() -> Self {
+        migrate_old_name();
         fs::read_to_string(settings_path())
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -197,5 +201,27 @@ impl Settings {
 pub fn default_folder() -> PathBuf {
     let videos = gtk::glib::user_special_dir(gtk::glib::UserDirectory::Videos)
         .unwrap_or_else(|| gtk::glib::home_dir().join("Videos"));
-    videos.join("YA Screen Recorder")
+    videos.join("Fitavox")
+}
+
+/// Fitavox used to be called "YA Screen Recorder": carry over its settings
+/// and its recordings folder the first time Fitavox runs.
+fn migrate_old_name() {
+    let new_cfg = settings_path();
+    let old_cfg = gtk::glib::user_config_dir().join("ya-screen-recorder").join("settings.json");
+    if !new_cfg.exists() && old_cfg.exists() {
+        if let Some(dir) = new_cfg.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        let _ = fs::copy(&old_cfg, &new_cfg);
+    }
+    let new_folder = default_folder();
+    if let Some(videos) = new_folder.parent() {
+        let old_folder = videos.join("YA Screen Recorder");
+        if old_folder.is_dir() && !new_folder.exists() {
+            if let Err(e) = fs::rename(&old_folder, &new_folder) {
+                eprintln!("Could not move the old recordings folder: {e}");
+            }
+        }
+    }
 }

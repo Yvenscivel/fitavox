@@ -193,6 +193,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "fitavox"
+version = "2.0.0"
+dependencies = [
+ "anyhow",
+ "ashpd",
+ "async-channel",
+ "futures-util",
+ "gstreamer",
+ "gstreamer-audio",
+ "gtk4",
+ "libadwaita",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1278,22 +1294,6 @@ dependencies = [
  "libc",
  "once_cell",
  "pkg-config",
-]
-
-[[package]]
-name = "ya-screen-recorder"
-version = "2.0.0"
-dependencies = [
- "anyhow",
- "ashpd",
- "async-channel",
- "futures-util",
- "gstreamer",
- "gstreamer-audio",
- "gtk4",
- "libadwaita",
- "serde",
- "serde_json",
 ]
 
 [[package]]

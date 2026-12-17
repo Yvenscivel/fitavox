@@ -69,10 +69,24 @@ pub fn show(
             on_change();
         });
     }
+    let hide = adw::SwitchRow::builder()
+        .title("Esconder esta janela ao gravar a tela inteira")
+        .subtitle("Desligue se ela fica num segundo monitor; em Área e Janela ela sempre fica aberta")
+        .active(st.hide_window_on_screen)
+        .build();
+    {
+        let settings = settings.clone();
+        let on_change = on_change.clone();
+        hide.connect_active_notify(move |row| {
+            settings.borrow_mut().hide_window_on_screen = row.is_active();
+            on_change();
+        });
+    }
     video.add(&vformat);
     video.add(&quality);
     video.add(&fps);
     video.add(&ask);
+    video.add(&hide);
 
     // --- audio
     let audio = adw::PreferencesGroup::new();

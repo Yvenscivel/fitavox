@@ -1,9 +1,9 @@
 //! Command line checks of the recording engine, without the window:
 //!
-//!   ya-screen-recorder --selftest-audio OUT SECONDS system|mic|both [--pause]
-//!   ya-screen-recorder --selftest-video OUT SECONDS [--area] [--height H]
-//!   ya-screen-recorder --selftest-grab OUT.png
-//!   ya-screen-recorder --analyze FILE
+//!   fitavox --selftest-audio OUT SECONDS system|mic|both [--pause]
+//!   fitavox --selftest-video OUT SECONDS [--area] [--height H]
+//!   fitavox --selftest-grab OUT.png
+//!   fitavox --analyze FILE
 //!
 //! The format comes from the extension of OUT.
 
@@ -130,6 +130,14 @@ fn record(args: &[String], video: bool) -> Result<()> {
         });
     }
 
+    if args.iter().any(|a| a == "--toggle") {
+        // Half way: computer sound off (tests switching inputs live).
+        let r2 = rec.clone();
+        glib::timeout_add_local_once(Duration::from_millis(seconds * 1000 / 2), move || {
+            println!("trocando: som do PC desligado");
+            r2.set_system_audio(false);
+        });
+    }
     let r = rec.clone();
     if pause {
         // Record half, pause 2 s, record the other half.
@@ -162,11 +170,13 @@ fn analyze(file: &str) -> Result<()> {
     pipeline.add(&decode)?;
 
     let peak = Arc::new(Mutex::new(0f32));
+    let per_second = Arc::new(Mutex::new(Vec::<f32>::new()));
     let streams = Arc::new(Mutex::new(Vec::<String>::new()));
     let video_size = Arc::new(Mutex::new(None::<(i32, i32)>));
 
     let pipeline_weak = pipeline.downgrade();
     let (peak2, streams2, size2) = (peak.clone(), streams.clone(), video_size.clone());
+    let per_second2 = per_second.clone();
     decode.connect_pad_added(move |_, pad| {
         let Some(pipeline) = pipeline_weak.upgrade() else { return };
         let caps = pad.current_caps().unwrap_or_else(|| pad.query_caps(None));
@@ -185,6 +195,7 @@ fn analyze(file: &str) -> Result<()> {
                 e.sync_state_with_parent().unwrap();
             }
             let peak = peak2.clone();
+            let per_second = per_second2.clone();
             sink.static_pad("sink").unwrap().add_probe(gst::PadProbeType::BUFFER, move |_, info| {
                 if let Some(b) = info.buffer()
                     && let Ok(m) = b.map_readable()
@@ -196,6 +207,14 @@ fn analyze(file: &str) -> Result<()> {
                         .fold(0.0, f32::max);
                     let mut g = peak.lock().unwrap();
                     *g = g.max(p);
+                    if let Some(pts) = b.pts() {
+                        let sec = pts.seconds() as usize;
+                        let mut v = per_second.lock().unwrap();
+                        if v.len() <= sec {
+                            v.resize(sec + 1, 0.0);
+                        }
+                        v[sec] = v[sec].max(p);
+                    }
                 }
                 gst::PadProbeReturn::Ok
             });
@@ -243,6 +262,8 @@ fn analyze(file: &str) -> Result<()> {
         println!("vídeo: {w}x{h}");
     }
     println!("pico do áudio no arquivo: {:.3}", *peak.lock().unwrap());
+    let v: Vec<String> = per_second.lock().unwrap().iter().map(|p| format!("{p:.2}")).collect();
+    println!("pico por segundo: [{}]", v.join(", "));
     Ok(())
 }
 

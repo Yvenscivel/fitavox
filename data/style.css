@@ -1,18 +1,18 @@
-/* YA Screen Recorder — "tape deck" identity.
+/* Fitavox — "tape deck" identity.
    Warm black body, a deeper black display, physical keys, one signal orange. */
 
 :root {
-  --ya-body: #161615;
-  --ya-panel: #1c1c1b;
-  --ya-display: #0b0b0a;
-  --ya-key: #252523;
-  --ya-key-hover: #2c2c2a;
-  --ya-line: #2d2d2a;
-  --ya-text: #ecebe6;
-  --ya-dim: #8d8c85;
-  --ya-faint: #5b5a55;
-  --ya-orange: #ff5a1f;
-  --ya-mono: "Ubuntu Sans Mono", "Noto Sans Mono", "DejaVu Sans Mono", monospace;
+  --fv-body: #161615;
+  --fv-panel: #1c1c1b;
+  --fv-display: #0b0b0a;
+  --fv-key: #252523;
+  --fv-key-hover: #2c2c2a;
+  --fv-line: #2d2d2a;
+  --fv-text: #ecebe6;
+  --fv-dim: #8d8c85;
+  --fv-faint: #5b5a55;
+  --fv-orange: #ff5a1f;
+  --fv-mono: "Ubuntu Sans Mono", "Noto Sans Mono", "DejaVu Sans Mono", monospace;
 
   /* make libadwaita parts (dialogs, popovers, toasts) match */
   --accent-bg-color: #ff5a1f;
@@ -31,8 +31,8 @@
 }
 
 window.deck {
-  background-color: var(--ya-body);
-  color: var(--ya-text);
+  background-color: var(--fv-body);
+  color: var(--fv-text);
 }
 
 /* ---------- header / wordmark ---------- */
@@ -43,42 +43,43 @@ headerbar.deck-header {
   min-height: 50px;
 }
 
-.wordmark-ya {
-  font-family: var(--ya-mono);
+.wordmark-tag {
+  font-family: var(--fv-mono);
   font-weight: 800;
-  font-size: 13px;
+  font-size: 14px;
+  letter-spacing: 4px;
   color: #141414;
-  background-color: var(--ya-orange);
+  background-color: var(--fv-orange);
   border-radius: 4px;
-  padding: 1px 7px;
+  padding: 1px 3px 1px 7px;
 }
 
 .wordmark {
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 3px;
-  color: var(--ya-text);
+  font-size: 14px;
+  letter-spacing: 4px;
+  color: var(--fv-text);
 }
 
 /* ---------- display ---------- */
 
 .display {
-  background-color: var(--ya-display);
+  background-color: var(--fv-display);
   border: 1px solid #262624;
   border-radius: 16px;
   padding: 22px 26px;
   box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
-.reels { color: var(--ya-text); }
+.reels { color: var(--fv-text); }
 
 .status {
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 2.5px;
-  color: var(--ya-dim);
+  color: var(--fv-dim);
 }
 
 .status-led {
@@ -95,7 +96,7 @@ headerbar.deck-header {
 }
 
 .status-led.live {
-  background-color: var(--ya-orange);
+  background-color: var(--fv-orange);
   box-shadow: 0 0 8px rgba(255, 90, 31, 0.8);
   animation: led-blink 1.1s linear infinite;
 }
@@ -107,25 +108,25 @@ headerbar.deck-header {
 }
 
 .timecode {
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-size: 58px;
   font-weight: 700;
   letter-spacing: 2px;
-  color: var(--ya-text);
+  color: var(--fv-text);
   transition: color 300ms ease;
 }
 
-.timecode.live { color: var(--ya-orange); }
+.timecode.live { color: var(--fv-orange); }
 .timecode.paused { color: #e8b04a; }
 
 .display-info {
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-size: 11px;
   letter-spacing: 1.5px;
-  color: var(--ya-dim);
+  color: var(--fv-dim);
 }
 
-.visualizer { color: var(--ya-orange); }
+.visualizer { color: var(--fv-orange); }
 
 /* ---------- REC key ---------- */
 
@@ -134,7 +135,7 @@ button.rec-key {
   min-height: 112px;
   padding: 0;
   border-radius: 999px;
-  background-color: var(--ya-orange);
+  background-color: var(--fv-orange);
   color: #141414;
   border: none;
   box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.25),
@@ -151,44 +152,44 @@ button.rec-key:active {
 
 button.rec-key:disabled {
   background-color: #3a3a37;
-  color: var(--ya-faint);
+  color: var(--fv-faint);
   box-shadow: none;
 }
 
 button.rec-key.recording {
   background-color: #141414;
-  color: var(--ya-orange);
-  box-shadow: inset 0 0 0 3px var(--ya-orange);
+  color: var(--fv-orange);
+  box-shadow: inset 0 0 0 3px var(--fv-orange);
 }
 
 .rec-text {
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-size: 20px;
   font-weight: 800;
   letter-spacing: 3px;
 }
 
 .hint {
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-size: 10px;
   letter-spacing: 1.5px;
-  color: var(--ya-faint);
+  color: var(--fv-faint);
 }
 
 /* ---------- keys ---------- */
 
 .section-title {
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 3px;
-  color: var(--ya-dim);
+  color: var(--fv-dim);
   min-height: 14px;
 }
 
 button.key {
-  background-color: var(--ya-key);
-  color: var(--ya-text);
+  background-color: var(--fv-key);
+  color: var(--fv-text);
   border: 1px solid #30302d;
   border-radius: 10px;
   padding: 10px 12px;
@@ -197,7 +198,7 @@ button.key {
               transform 90ms ease-out, box-shadow 90ms ease-out;
 }
 
-button.key:hover { background-color: var(--ya-key-hover); }
+button.key:hover { background-color: var(--fv-key-hover); }
 
 button.key:active,
 button.key:checked {
@@ -211,22 +212,22 @@ button.mode-key { min-height: 78px; }
 
 button.mode-key:checked {
   background-color: #1b1b1a;
-  color: var(--ya-orange);
+  color: var(--fv-orange);
   border-color: rgba(255, 90, 31, 0.55);
 }
 
 button.led-key { min-height: 78px; }
 
 .key-num {
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-size: 10px;
-  color: var(--ya-faint);
+  color: var(--fv-faint);
 }
 
-button.mode-key:checked .key-num { color: var(--ya-orange); }
+button.mode-key:checked .key-num { color: var(--fv-orange); }
 
 .key-label {
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -243,7 +244,7 @@ button.mode-key:checked .key-num { color: var(--ya-orange); }
 button.led-key:checked { background-color: #1f1f1d; }
 
 button.led-key:checked .led {
-  background-color: var(--ya-orange);
+  background-color: var(--fv-orange);
   box-shadow: 0 0 7px rgba(255, 90, 31, 0.85);
 }
 
@@ -257,7 +258,7 @@ button.pause-key {
 /* ---------- library ---------- */
 
 .panel {
-  background-color: var(--ya-panel);
+  background-color: var(--fv-panel);
   border: 1px solid #262624;
   border-radius: 16px;
   padding: 14px 16px 6px 16px;
@@ -267,14 +268,14 @@ button.tab-key {
   min-height: 0;
   padding: 5px 12px;
   border-radius: 8px;
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 1.5px;
 }
 
 button.tab-key:checked {
-  color: var(--ya-orange);
+  color: var(--fv-orange);
   background-color: #1b1b1a;
   border-color: rgba(255, 90, 31, 0.55);
 }
@@ -287,12 +288,12 @@ button.icon-key {
   min-height: 32px;
   padding: 0;
   border-radius: 8px;
-  color: var(--ya-dim);
+  color: var(--fv-dim);
   transition: color 150ms ease, background-color 150ms ease;
 }
 
 button.icon-key:hover {
-  color: var(--ya-orange);
+  color: var(--fv-orange);
   background-color: rgba(255, 90, 31, 0.08);
 }
 
@@ -301,7 +302,7 @@ button.icon-key:hover {
 .tape-list > row {
   padding: 0;
   border-radius: 0;
-  border-bottom: 1px solid var(--ya-line);
+  border-bottom: 1px solid var(--fv-line);
   transition: background-color 150ms ease;
 }
 
@@ -312,9 +313,9 @@ button.icon-key:hover {
 .tape-row { padding: 9px 4px; }
 
 .row-num {
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-size: 11px;
-  color: var(--ya-faint);
+  color: var(--fv-faint);
   min-width: 18px;
 }
 
@@ -329,8 +330,8 @@ button.icon-key:hover {
   border-color: rgba(255, 90, 31, 0.35);
 }
 
-.thumb image { color: var(--ya-dim); }
-.thumb.audio image { color: var(--ya-orange); }
+.thumb image { color: var(--fv-dim); }
+.thumb.audio image { color: var(--fv-orange); }
 
 .row-title {
   font-weight: 600;
@@ -338,9 +339,9 @@ button.icon-key:hover {
 }
 
 .row-meta {
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-size: 11px;
-  color: var(--ya-dim);
+  color: var(--fv-dim);
 }
 
 .row-actions {
@@ -351,11 +352,11 @@ button.icon-key:hover {
 .tape-list > row:hover .row-actions { opacity: 1; }
 
 .empty-title {
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 2px;
-  color: var(--ya-dim);
+  color: var(--fv-dim);
 }
 
 /* ---------- floating control ---------- */
@@ -369,25 +370,25 @@ window.control-bar.background {
   margin: 6px;
   padding: 6px 8px 6px 16px;
   border-radius: 999px;
-  background-color: var(--ya-display);
+  background-color: var(--fv-display);
   border: 1px solid #30302d;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  color: var(--ya-text);
+  color: var(--fv-text);
 }
 
 .control-timer {
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-size: 16px;
   font-weight: 700;
   letter-spacing: 1px;
-  color: var(--ya-orange);
+  color: var(--fv-orange);
 }
 
 .live-dot {
   min-width: 8px;
   min-height: 8px;
   border-radius: 99px;
-  background-color: var(--ya-orange);
+  background-color: var(--fv-orange);
   box-shadow: 0 0 8px rgba(255, 90, 31, 0.8);
   animation: led-blink 1.1s linear infinite;
 }
@@ -403,16 +404,16 @@ window.control-bar.background {
   min-height: 34px;
   padding: 0;
   border-radius: 999px;
-  background-color: var(--ya-key);
-  color: var(--ya-text);
+  background-color: var(--fv-key);
+  color: var(--fv-text);
   border: 1px solid #30302d;
   box-shadow: none;
 }
 
-.control-surface button:hover { background-color: var(--ya-key-hover); }
+.control-surface button:hover { background-color: var(--fv-key-hover); }
 
 .control-surface button.destructive-action {
-  background-color: var(--ya-orange);
+  background-color: var(--fv-orange);
   color: #141414;
   border: none;
 }
@@ -420,7 +421,7 @@ window.control-bar.background {
 .control-surface button.flat {
   background: transparent;
   border: none;
-  color: var(--ya-dim);
+  color: var(--fv-dim);
 }
 
 /* ---------- area selector ---------- */
@@ -434,19 +435,19 @@ window.area-selector.background {
   margin-top: 28px;
   padding: 6px 6px 6px 18px;
   border-radius: 999px;
-  background-color: var(--ya-display);
+  background-color: var(--fv-display);
   border: 1px solid #30302d;
-  color: var(--ya-text);
-  font-family: var(--ya-mono);
+  color: var(--fv-text);
+  font-family: var(--fv-mono);
   font-size: 12px;
 }
 
 .area-toolbar button {
-  font-family: var(--ya-mono);
+  font-family: var(--fv-mono);
   font-weight: 700;
 }
 
 .area-toolbar button.suggested-action {
-  background-color: var(--ya-orange);
+  background-color: var(--fv-orange);
   color: #141414;
 }

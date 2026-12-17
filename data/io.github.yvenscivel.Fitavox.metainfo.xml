@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.ya.ScreenRecorder</id>
+  <id>io.github.yvenscivel.Fitavox</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <name>YA Screen Recorder</name>
+  <name>Fitavox</name>
   <summary>Record your screen, an area, a window or only the audio</summary>
   <developer id="io.github.yvenscivel">
     <name>Yvens Almeida</name>
@@ -17,8 +17,8 @@
       <li>Library of your recordings with thumbnails</li>
     </ul>
   </description>
-  <launchable type="desktop-id">io.ya.ScreenRecorder.desktop</launchable>
-  <url type="homepage">https://github.com/Yvenscivel/ya-screen-recorder</url>
+  <launchable type="desktop-id">io.github.yvenscivel.Fitavox.desktop</launchable>
+  <url type="homepage">https://github.com/Yvenscivel/fitavox</url>
   <content_rating type="oars-1.1"/>
   <releases>
     <release version="2.0.0" date="2026-12-16"/>

@@ -21,7 +21,7 @@ impl ControlBar {
     pub fn new(app: &adw::Application) -> Self {
         let window = gtk::Window::builder()
             .application(app)
-            .title("YA Screen Recorder — gravando")
+            .title("Fitavox — gravando")
             .decorated(false)
             .resizable(false)
             .hide_on_close(true)

@@ -1,3 +1,0 @@
-[D-BUS Service]
-Name=io.ya.ScreenRecorder
-Exec=@BINDIR@/ya-screen-recorder --gapplication-service

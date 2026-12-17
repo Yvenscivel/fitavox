@@ -85,7 +85,7 @@ fn cache_key(item: &Item) -> String {
 }
 
 fn thumbs_dir() -> PathBuf {
-    glib::user_cache_dir().join("ya-screen-recorder").join("thumbs")
+    glib::user_cache_dir().join("fitavox").join("thumbs")
 }
 
 /// Reads duration and makes a thumbnail. Blocking: call from a thread.

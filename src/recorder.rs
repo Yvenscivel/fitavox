@@ -72,6 +72,8 @@ struct Inner {
     started: Cell<Option<Instant>>,
     accumulated: Cell<Duration>,
     level: Arc<AtomicU32>,
+    sys_volume: gst::Element,
+    mic_volume: gst::Element,
     handler: RefCell<Option<EventHandler>>,
     bus_watch: RefCell<Option<gst::bus::BusWatchGuard>>,
     stop_timeout: RefCell<Option<glib::SourceId>>,
@@ -91,18 +93,14 @@ impl Recorder {
             std::fs::create_dir_all(dir).context("Não foi possível criar a pasta de destino")?;
         }
 
-        let pipeline = gst::Pipeline::with_name("ya-recorder");
+        let pipeline = gst::Pipeline::with_name("fitavox");
         // One clock for screen and audio so they stay in sync.
         pipeline.use_clock(Some(&gst::SystemClock::obtain()));
 
         let level = Arc::new(AtomicU32::new(0));
-        let has_audio = spec.system_audio || spec.microphone;
-
-        let audio_tail = if has_audio {
-            Some(build_audio(&pipeline, spec.system_audio, spec.microphone, &level)?)
-        } else {
-            None
-        };
+        let (audio_tail, sys_volume, mic_volume) =
+            build_audio(&pipeline, spec.system_audio, spec.microphone, &level)?;
+        let audio_tail = Some(audio_tail);
 
         let sink = make("filesink")?;
         sink.set_property("location", spec.path.to_string_lossy().to_string());
@@ -148,6 +146,8 @@ impl Recorder {
             started: Cell::new(None),
             accumulated: Cell::new(Duration::ZERO),
             level,
+            sys_volume,
+            mic_volume,
             handler: RefCell::new(None),
             bus_watch: RefCell::new(None),
             stop_timeout: RefCell::new(None),
@@ -181,6 +181,16 @@ impl Recorder {
     /// Audio peak of the last few milliseconds, from 0.0 to 1.0.
     pub fn level(&self) -> f32 {
         f32::from_bits(self.0.level.load(Ordering::Relaxed))
+    }
+
+    /// Turns the computer sound on or off, also while recording.
+    pub fn set_system_audio(&self, on: bool) {
+        self.0.sys_volume.set_property("mute", !on);
+    }
+
+    /// Turns the microphone on or off, also while recording.
+    pub fn set_microphone(&self, on: bool) {
+        self.0.mic_volume.set_property("mute", !on);
     }
 
     pub fn start(&self) -> Result<()> {
@@ -331,7 +341,12 @@ fn caps_filter(caps: &str) -> Result<gst::Element> {
 }
 
 /// One microphone or system-sound input, converted to a common format.
-fn audio_input(pipeline: &gst::Pipeline, device: Option<&str>) -> Result<gst::Element> {
+/// Returns the last element and the volume element used to mute it live.
+fn audio_input(
+    pipeline: &gst::Pipeline,
+    device: Option<&str>,
+    on: bool,
+) -> Result<(gst::Element, gst::Element)> {
     let src = make("pulsesrc")?;
     if let Some(device) = device {
         src.set_property("device", device);
@@ -340,39 +355,31 @@ fn audio_input(pipeline: &gst::Pipeline, device: Option<&str>) -> Result<gst::El
     let convert = make("audioconvert")?;
     let resample = make("audioresample")?;
     let caps = caps_filter("audio/x-raw,format=F32LE,rate=48000,channels=2,layout=interleaved")?;
+    let volume = make("volume")?;
+    volume.set_property("mute", !on);
     let q = queue()?;
-    pipeline.add_many([&src, &convert, &resample, &caps, &q])?;
-    gst::Element::link_many([&src, &convert, &resample, &caps, &q])?;
-    Ok(q)
+    pipeline.add_many([&src, &convert, &resample, &caps, &volume, &q])?;
+    gst::Element::link_many([&src, &convert, &resample, &caps, &volume, &q])?;
+    Ok((q, volume))
 }
 
-/// System sound and/or microphone, mixed, with a level probe. Returns the
-/// element whose src pad carries the final raw audio.
+/// System sound and microphone, mixed, with a level probe. Both inputs are
+/// always captured; the one switched off is muted, so either can be turned
+/// on or off while recording. Returns the element carrying the final raw
+/// audio and the two volume elements (system, microphone).
 fn build_audio(
     pipeline: &gst::Pipeline,
     system: bool,
     mic: bool,
     level: &Arc<AtomicU32>,
-) -> Result<gst::Element> {
-    let mut inputs = Vec::new();
-    if system {
-        // The monitor of the default output: everything the computer plays.
-        inputs.push(audio_input(pipeline, Some("@DEFAULT_MONITOR@"))?);
-    }
-    if mic {
-        inputs.push(audio_input(pipeline, None)?);
-    }
-
-    let mixed = if inputs.len() == 1 {
-        inputs.pop().unwrap()
-    } else {
-        let mixer = make("audiomixer")?;
-        pipeline.add(&mixer)?;
-        for input in &inputs {
-            input.link(&mixer)?;
-        }
-        mixer
-    };
+) -> Result<(gst::Element, gst::Element, gst::Element)> {
+    // The monitor of the default output: everything the computer plays.
+    let (sys_tail, sys_volume) = audio_input(pipeline, Some("@DEFAULT_MONITOR@"), system)?;
+    let (mic_tail, mic_volume) = audio_input(pipeline, None, mic)?;
+    let mixed = make("audiomixer")?;
+    pipeline.add(&mixed)?;
+    sys_tail.link(&mixed)?;
+    mic_tail.link(&mixed)?;
 
     let caps = caps_filter("audio/x-raw,format=F32LE,rate=48000,channels=2,layout=interleaved")?;
     let q = queue()?;
@@ -396,7 +403,7 @@ fn build_audio(
         gst::PadProbeReturn::Ok
     });
 
-    Ok(q)
+    Ok((q, sys_volume, mic_volume))
 }
 
 /// The screen picture: source, constant frame rate, optional crop, fixed
@@ -565,13 +572,13 @@ fn audio_only_encoder(format: AudioFormat) -> &'static str {
     }
 }
 
-/// File name for a new recording, e.g. "YA-Gravação-2026-12-16-21-04-33.mp4".
+/// File name for a new recording, e.g. "Fitavox-2026-12-16-21-04-33.mp4".
 pub fn new_file_path(folder: &std::path::Path, extension: &str, audio: bool) -> PathBuf {
     let now = glib::DateTime::now_local()
         .and_then(|d| d.format("%Y-%m-%d-%H-%M-%S"))
         .map(|s| s.to_string())
         .unwrap_or_else(|_| "gravacao".into());
-    let prefix = if audio { "YA-Audio" } else { "YA-Screen-Recorder" };
+    let prefix = if audio { "Fitavox-Audio" } else { "Fitavox" };
     let mut path = folder.join(format!("{prefix}-{now}.{extension}"));
     let mut n = 2;
     while path.exists() {

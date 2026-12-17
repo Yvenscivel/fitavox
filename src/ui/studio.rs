@@ -195,7 +195,7 @@ impl Studio {
 
         let window = adw::ApplicationWindow::builder()
             .application(app)
-            .title("YA Screen Recorder")
+            .title("Fitavox")
             .default_width(1020)
             .default_height(760)
             .width_request(860)
@@ -206,13 +206,20 @@ impl Studio {
         // ---- header: wordmark + barcode
         let header = adw::HeaderBar::new();
         header.add_css_class("deck-header");
-        let ya = gtk::Label::new(Some("YA"));
-        ya.add_css_class("wordmark-ya");
-        let name = gtk::Label::new(Some("SCREEN RECORDER"));
-        name.add_css_class("wordmark");
+        // Wordmark: the logo, then "FITA" on an orange tag and "VOX".
+        let logo = gtk::Image::from_icon_name(crate::APP_ID);
+        logo.set_pixel_size(26);
+        let fita = gtk::Label::new(Some("FITA"));
+        fita.add_css_class("wordmark-tag");
+        let vox = gtk::Label::new(Some("VOX"));
+        vox.add_css_class("wordmark");
+        let word = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        word.set_valign(gtk::Align::Center);
+        word.append(&fita);
+        word.append(&vox);
         let brand = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-        brand.append(&ya);
-        brand.append(&name);
+        brand.append(&logo);
+        brand.append(&word);
         brand.append(&deck::barcode(64, 14));
         brand.set_margin_start(6);
         header.pack_start(&brand);
@@ -220,7 +227,7 @@ impl Studio {
         let menu = gio::Menu::new();
         menu.append(Some("Ajustes"), Some("app.preferences"));
         menu.append(Some("Abrir pasta das gravações"), Some("app.open-folder"));
-        menu.append(Some("Sobre o YA Screen Recorder"), Some("app.about"));
+        menu.append(Some("Sobre o Fitavox"), Some("app.about"));
         let menu_button = gtk::MenuButton::builder()
             .icon_name("open-menu-symbolic")
             .menu_model(&menu)
@@ -292,7 +299,7 @@ impl Studio {
         // ---- keys
         let modes: Vec<(Mode, gtk::ToggleButton)> = vec![
             (Mode::Screen, mode_key("01", "video-single-display-symbolic", "TELA")),
-            (Mode::Area, mode_key("02", "ya-area-symbolic", "ÁREA")),
+            (Mode::Area, mode_key("02", "fitavox-area-symbolic", "ÁREA")),
             (Mode::Window, mode_key("03", "focus-windows-symbolic", "JANELA")),
             (Mode::AudioOnly, mode_key("04", "audio-x-generic-symbolic", "SÓ ÁUDIO")),
         ];
@@ -490,6 +497,16 @@ impl Studio {
                     }
                 }
                 s.settings_changed();
+                // While recording, the change is applied right away.
+                if let Some(a) = s.active.borrow().as_ref() {
+                    match which {
+                        0 => a.recorder.set_system_audio(b.is_active()),
+                        1 => a.recorder.set_microphone(b.is_active()),
+                        _ => {}
+                    }
+                    let st = s.settings.borrow().clone();
+                    s.info.set_label(&Self::recording_info(&st));
+                }
             });
         }
         {
@@ -576,6 +593,10 @@ impl Studio {
             }),
         );
         let s = self.clone();
+        add("toggle-system-audio", Box::new(move || s.sys_key.set_active(!s.sys_key.is_active())));
+        let s = self.clone();
+        add("toggle-mic", Box::new(move || s.mic_key.set_active(!s.mic_key.is_active())));
+        let s = self.clone();
         add("hide-controls", Box::new(move || s.controls.window.set_visible(false)));
         let s = self.clone();
         add("preferences", Box::new(move || s.open_preferences()));
@@ -603,6 +624,20 @@ impl Studio {
         self.update_setup_view();
     }
 
+    /// The cursor is set when GNOME starts sharing the screen, so it can
+    /// only change before recording.
+    fn update_cursor_key(&self, st: &Settings) {
+        let idle = self.phase.get() == Phase::Idle;
+        self.cursor_key.set_sensitive(idle && st.mode.records_video());
+        self.cursor_key.set_tooltip_text(Some(if !st.mode.records_video() {
+            "Sem vídeo, sem cursor"
+        } else if idle {
+            "Mostrar o cursor no vídeo"
+        } else {
+            "O cursor só pode ser trocado antes de começar a gravar"
+        }));
+    }
+
     fn setup_info(st: &Settings) -> String {
         let mut parts: Vec<String> = vec![mode_name(st.mode).to_uppercase()];
         if st.mode.records_video() {
@@ -627,7 +662,7 @@ impl Studio {
 
     fn update_setup_view(&self) {
         let st = self.settings.borrow().clone();
-        self.cursor_key.set_sensitive(st.mode.records_video());
+        self.update_cursor_key(&st);
         if self.phase.get() == Phase::Idle {
             self.info.set_label(&Self::setup_info(&st));
         }
@@ -687,6 +722,8 @@ impl Studio {
         for (_, b) in &self.modes {
             b.set_sensitive(phase == Phase::Idle);
         }
+        let st = self.settings.borrow().clone();
+        self.update_cursor_key(&st);
         if phase == Phase::Idle {
             self.timecode.set_label("00:00:00");
             self.viz.clear();
@@ -764,7 +801,7 @@ impl Studio {
             stream = Some(s);
         }
 
-        if st.delay_seconds > 0 && !self.countdown(st.delay_seconds, st.mode).await {
+        if st.delay_seconds > 0 && !self.countdown(st.delay_seconds, &st).await {
             if let Some(s) = stream {
                 s.portal.close();
             }
@@ -774,7 +811,7 @@ impl Studio {
 
         // The window must not end up in the video: hide it and give the
         // compositor a moment before the first frame is taken.
-        if st.mode.records_video() {
+        if Self::hides_window(&st) {
             self.window.set_visible(false);
             glib::timeout_future(Duration::from_millis(450)).await;
         }
@@ -829,22 +866,7 @@ impl Studio {
 
         self.active.replace(Some(Active { recorder, portal }));
         self.hold.replace(Some(self.app.hold()));
-        self.info.set_label(&match st.mode {
-            Mode::AudioOnly => {
-                let src = match (st.system_audio, st.microphone) {
-                    (true, true) => "som do PC + microfone",
-                    (true, false) => "som do PC",
-                    _ => "microfone",
-                };
-                format!("SÓ ÁUDIO · {} · {}", src.to_uppercase(), st.audio_format.label().to_uppercase())
-            }
-            m => format!(
-                "{} · {} · {}",
-                mode_name(m).to_uppercase(),
-                st.quality.short().to_uppercase(),
-                st.video_format.label().to_uppercase()
-            ),
-        });
+        self.info.set_label(&Self::recording_info(&st));
         self.set_phase(Phase::Recording);
         self.controls.reset();
         self.viz.clear();
@@ -858,13 +880,39 @@ impl Studio {
         Ok(())
     }
 
-    async fn countdown(&self, seconds: u32, mode: Mode) -> bool {
+    /// What is being recorded, for the display while recording.
+    fn recording_info(st: &Settings) -> String {
+        let src = match (st.system_audio, st.microphone) {
+            (true, true) => "PC + MIC",
+            (true, false) => "SOM DO PC",
+            (false, true) => "MIC",
+            (false, false) => "SEM SOM",
+        };
+        match st.mode {
+            Mode::AudioOnly => format!("SÓ ÁUDIO · {src} · {}", st.audio_format.label().to_uppercase()),
+            m => format!(
+                "{} · {} · {} · {src}",
+                mode_name(m).to_uppercase(),
+                st.quality.short().to_uppercase(),
+                st.video_format.extension().to_uppercase()
+            ),
+        }
+    }
+
+    /// The main window hides only when it would end up in the video.
+    fn hides_window(st: &Settings) -> bool {
+        st.mode == Mode::Screen && st.hide_window_on_screen
+    }
+
+    async fn countdown(&self, seconds: u32, st: &Settings) -> bool {
         self.countdown_cancelled.set(false);
         self.set_phase(Phase::Countdown);
-        self.info.set_label(if mode.records_video() {
-            "A JANELA SOME QUANDO A GRAVAÇÃO COMEÇAR"
-        } else {
-            "PREPARANDO A GRAVAÇÃO DE ÁUDIO"
+        self.info.set_label(match st.mode {
+            Mode::AudioOnly => "PREPARANDO A GRAVAÇÃO DE ÁUDIO",
+            Mode::Area => "DEIXE ESTA JANELA FORA DA ÁREA",
+            Mode::Window => "SÓ A JANELA ESCOLHIDA ENTRA NO VÍDEO",
+            Mode::Screen if Self::hides_window(st) => "A JANELA SOME QUANDO A GRAVAÇÃO COMEÇAR",
+            Mode::Screen => "ESTA JANELA VAI APARECER NO VÍDEO",
         });
         for n in (1..=seconds).rev() {
             self.timecode.set_label(&format!("-00:00:{n:02}"));
@@ -1258,12 +1306,12 @@ impl Studio {
 
     fn show_about(&self) {
         let about = adw::AboutDialog::builder()
-            .application_name("YA Screen Recorder")
-            .application_icon("io.ya.ScreenRecorder")
+            .application_name("Fitavox")
+            .application_icon("io.github.yvenscivel.Fitavox")
             .developer_name("Yvens Almeida")
             .version(env!("CARGO_PKG_VERSION"))
-            .website("https://github.com/Yvenscivel/ya-screen-recorder")
-            .issue_url("https://github.com/Yvenscivel/ya-screen-recorder/issues")
+            .website("https://github.com/Yvenscivel/fitavox")
+            .issue_url("https://github.com/Yvenscivel/fitavox/issues")
             .copyright("© 2026 Yvens Almeida")
             .license_type(gtk::License::MitX11)
             .comments("Grave a tela, uma área, uma janela ou só o áudio do seu computador.")

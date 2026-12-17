@@ -130,7 +130,7 @@ pub fn barcode(width: i32, height: i32) -> gtk::DrawingArea {
     area.set_content_height(height);
     area.set_valign(gtk::Align::Center);
     area.set_draw_func(|_, cr, w, h| {
-        let pattern: Vec<u8> = "YASCREENRECORDER".bytes().collect();
+        let pattern: Vec<u8> = "FITAVOXRECORDER".bytes().collect();
         let mut x = 0.0;
         let mut i = 0usize;
         cr.set_source_rgba(ORANGE.0, ORANGE.1, ORANGE.2, 1.0);

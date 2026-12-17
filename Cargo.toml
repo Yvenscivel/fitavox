@@ -1,11 +1,11 @@
 [package]
-name = "ya-screen-recorder"
+name = "fitavox"
 version = "2.0.0"
 edition = "2024"
 authors = ["Yvens Almeida"]
 license = "MIT"
 description = "Screen and audio recorder for GNOME"
-repository = "https://github.com/Yvenscivel/ya-screen-recorder"
+repository = "https://github.com/Yvenscivel/fitavox"
 rust-version = "1.89"
 
 [dependencies]
